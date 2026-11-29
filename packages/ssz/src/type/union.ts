@@ -265,7 +265,7 @@ export class UnionType<Types extends Type<unknown>[]> extends CompositeType<
 
     return {
       selector: union.selector,
-      value: type.toJson(union.value),
+      value: type.fromJson(union.value),
     } as ValueOfTypes<Types>;
   }
 
