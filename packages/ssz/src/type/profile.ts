@@ -557,7 +557,7 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
       data.dataView,
       start,
       end,
-      optionalFieldsByteLen,
+      start + optionalFieldsByteLen,
       fixedEnd,
       variableOffsetsPosition
     );
