@@ -60,6 +60,11 @@ export class BitArray {
    * Get bit value at index `bitIndex`
    */
   get(bitIndex: number): boolean {
+    // Match set(): out-of-range indexes must throw, not read past the buffer (#581).
+    if (bitIndex >= this.bitLen) {
+      throw Error(`BitArray get bitIndex ${bitIndex} beyond bitLen ${this.bitLen}`);
+    }
+
     const byteIdx = Math.floor(bitIndex / 8);
     const bitInBit = bitIndex % 8;
     const mask = 1 << bitInBit;

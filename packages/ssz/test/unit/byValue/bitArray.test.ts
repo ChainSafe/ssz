@@ -102,6 +102,13 @@ describe("BitArray errors", () => {
     expect(() => bitArray.set(bitArray.bitLen + 1, true)).toThrow();
   });
 
+  it(".get() over bitLen (#581)", () => {
+    const bitArray = BitArray.fromBitLen(8);
+    expect(() => bitArray.get(bitArray.bitLen)).toThrow(/BitArray get bitIndex/);
+    expect(() => bitArray.get(bitArray.bitLen + 1)).toThrow(/BitArray get bitIndex/);
+    expect(() => bitArray.get(100)).toThrow(/BitArray get bitIndex/);
+  });
+
   it(".mergeOrWith() wrong lengths", () => {
     const bitArray1 = BitArray.fromBitLen(8);
     const bitArray2 = BitArray.fromBitLen(bitArray1.bitLen + 1);
