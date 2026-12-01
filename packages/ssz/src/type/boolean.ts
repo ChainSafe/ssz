@@ -36,6 +36,10 @@ export class BooleanType extends BasicType<boolean> {
   // Serialization + deserialization
 
   value_serializeToBytes(output: ByteViews, offset: number, value: boolean): number {
+    // Match fromJson / deserialize: only real booleans, no truthy coercion (#577).
+    if (typeof value !== "boolean") {
+      throw Error(`Boolean: invalid value type ${typeof value}`);
+    }
     output.uint8Array[offset] = value ? 1 : 0;
     return offset + 1;
   }
