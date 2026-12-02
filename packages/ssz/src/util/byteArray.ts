@@ -40,6 +40,14 @@ export function fromHexString(hex: string): Uint8Array {
     throw new Error(`hex string length ${hex.length} must be multiple of 2`);
   }
 
+  // parseInt() silently ignores invalid characters: parseInt("zz", 16) is NaN,
+  // which becomes 0 when stored into a Uint8Array, and parseInt("1g", 16) is 1,
+  // keeping only the valid digit. Reject non-hex input instead of decoding it
+  // as zero bytes.
+  if (!/^[0-9a-fA-F]*$/.test(hex)) {
+    throw new Error(`hex string contains non-hex characters: ${hex}`);
+  }
+
   const byteLen = hex.length / 2;
   const bytes = new Uint8Array(byteLen);
   for (let i = 0; i < byteLen; i++) {
