@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {fromHexString, toHexString} from "../../../src/index.ts";
+import {ByteVectorType, fromHexString, toHexString} from "../../../src/index.ts";
 
 describe("util / byteArray / toHexString + fromHexString", () => {
   const testCases: string[] = [
@@ -23,5 +23,25 @@ describe("util / byteArray / toHexString + fromHexString", () => {
 
   it("fromHexString throw for odd hex string", () => {
     expect(() => fromHexString("0x1")).toThrow();
+  });
+  // https://github.com/ChainSafe/ssz/issues/584
+  // parseInt() used to decode these as zero bytes instead of throwing
+  const invalidHexStrings: string[] = [
+    "0xzzzz", // all characters invalid
+    "0x1g2-", // valid first digit, invalid second digit in each pair
+    "0x1gzz",
+    "0xnothex!!",
+    "0xqqqq",
+    "0x00gg",
+  ];
+
+  for (const hex of invalidHexStrings) {
+    it(`fromHexString throw for non-hex string ${hex}`, () => {
+      expect(() => fromHexString(hex)).toThrow(/non-hex/);
+    });
+  }
+
+  it("ByteVectorType.fromJson throw for non-hex string", () => {
+    expect(() => new ByteVectorType(2).fromJson("0xzzzz")).toThrow(/non-hex/);
   });
 });
