@@ -442,4 +442,16 @@ describe("ListCompositeType", () => {
       expect(items.length).to.equal(list.length - start);
     }
   });
+
+  it("get and getReadonly over length", () => {
+    const listType = new ListCompositeType(containerUintsType, 1024);
+    const value = [{a: 1, b: 2}];
+    const view = listType.toViewDU(value);
+    view.getAllReadonlyValues();
+
+    expect(() => view.get(1)).toThrow("Error getting index over length");
+    expect(() => view.getReadonly(1)).toThrow("Error getting index over length");
+    expect(() => view.getReadonly(1000)).toThrow("Error getting index over length");
+    expect(view.serialize()).toEqual(listType.serialize(value));
+  });
 });

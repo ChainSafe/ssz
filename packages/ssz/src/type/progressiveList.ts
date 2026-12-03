@@ -873,6 +873,11 @@ export class ProgressiveListCompositeTreeViewDU<
   }
 
   get(index: number): CompositeViewDU<ElementType> {
+    const length = this.length;
+    if (index >= length) {
+      throw Error(`Error getting index over length ${index} >= ${length}`);
+    }
+
     const changed = this.viewsChanged.get(index);
     if (changed) {
       return changed;
@@ -896,6 +901,11 @@ export class ProgressiveListCompositeTreeViewDU<
    * DOES NOT PROPAGATE CHANGES: use only for reads and to skip parent references.
    */
   getReadonly(index: number): CompositeViewDU<ElementType> {
+    const length = this.length;
+    if (index >= length) {
+      throw Error(`Error getting index over length ${index} >= ${length}`);
+    }
+
     const changed = this.viewsChanged.get(index);
     if (changed) {
       return changed;
