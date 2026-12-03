@@ -303,6 +303,20 @@ describe("ProgressiveListCompositeType", () => {
     expect(view.sliceFrom(2).getAllReadonlyValues()).to.deep.equal(modified.slice(2));
     expect(toHexString(view.sliceFrom(2).hashTreeRoot())).to.equal(toHexString(type.hashTreeRoot(modified.slice(2))));
   });
+
+  it("rejects TreeViewDU reads over length", () => {
+    const value = [
+      {a: 1, b: 2},
+      {a: 3, b: 4},
+    ];
+    const view = type.toViewDU(value);
+    view.getAllReadonlyValues();
+
+    expect(() => view.get(2)).toThrow("Error getting index over length");
+    expect(() => view.getReadonly(2)).toThrow("Error getting index over length");
+    expect(() => view.getReadonly(1000)).toThrow("Error getting index over length");
+    expect(view.cache.nodes?.length).to.equal(2);
+  });
 });
 
 describe("ProgressiveBitListType", () => {

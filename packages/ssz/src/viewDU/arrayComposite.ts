@@ -80,6 +80,10 @@ export class ArrayCompositeTreeViewDU<
    * triggering a .commit() in all them use .getAllReadOnly().
    */
   get(index: number): CompositeViewDU<ElementType> {
+    if (index >= this._length) {
+      throw Error(`Error getting index over length ${index} >= ${this._length}`);
+    }
+
     const viewChanged = this.viewsChanged.get(index);
     if (viewChanged) {
       return viewChanged;
@@ -108,6 +112,10 @@ export class ArrayCompositeTreeViewDU<
    * DOES NOT PROPAGATE CHANGES: use only for reads and to skip parent references.
    */
   getReadonly(index: number): CompositeViewDU<ElementType> {
+    if (index >= this._length) {
+      throw Error(`Error getting index over length ${index} >= ${this._length}`);
+    }
+
     const viewChanged = this.viewsChanged.get(index);
     if (viewChanged) {
       return viewChanged;
