@@ -4,12 +4,25 @@ import {UintNumberByteLen, uintBigintByteLens, uintNumberByteLens} from "../../.
 import {InvalidValue, runTypeTestInvalid} from "../runTypeTestInvalid.ts";
 
 for (const byteLen of uintNumberByteLens) {
+  const outOfRange: InvalidValue[] =
+    byteLen < 8
+      ? [
+          {id: "Over max - string", json: String(2 ** (byteLen * 8))},
+          {id: "Over max - number", json: 2 ** (byteLen * 8)},
+        ]
+      : [];
   runTypeTestInvalid({
     type: new UintNumberType(byteLen),
     values: [
       // error is empty because struct and tree throw different errors
       {id: "Empty", serialized: ""},
       {id: "Too long", serialized: "00".repeat(byteLen + 1)},
+      {id: "Negative - string", json: "-1"},
+      {id: "Negative - number", json: -1},
+      {id: "Negative - bigint", json: BigInt(-1)},
+      {id: "Not an integer", json: 1.5},
+      {id: "NaN number", json: Number.NaN},
+      ...outOfRange,
     ],
   });
 }
@@ -21,6 +34,8 @@ for (const byteLen of uintBigintByteLens) {
       // error is empty because struct and tree throw different errors
       {id: "Empty", serialized: ""},
       {id: "Too long", serialized: "00".repeat(byteLen + 1)},
+      {id: "Negative", json: "-1"},
+      {id: "Over max", json: (BigInt(2) ** BigInt(byteLen * 8)).toString()},
     ],
   });
 }
