@@ -144,7 +144,7 @@ export class OptionalType<ElementType extends Type<unknown>> extends CompositeTy
 
     if (selector === 0) return 0;
     if (selector === 1) {
-      return 1 + this.elementType.value_serializedSize(node.left);
+      return 1 + this.elementType.tree_serializedSize(node.left);
     }
     throw new Error(`Invalid selector for Optional type: ${selector}`);
   }
