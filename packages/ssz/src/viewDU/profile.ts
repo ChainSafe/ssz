@@ -1,4 +1,12 @@
-import {HashComputationLevel, LeafNode, Node, getNodeAtDepth, zeroNode} from "@chainsafe/persistent-merkle-tree";
+import {
+  HashComputationLevel,
+  LeafNode,
+  Node,
+  getHashComputations,
+  getNodeAtDepth,
+  levelAtIndex,
+  zeroNode,
+} from "@chainsafe/persistent-merkle-tree";
 import {ByteViews, Type} from "../type/abstract.ts";
 import {BasicType, isBasicType} from "../type/basic.ts";
 import {CompositeType, isCompositeType} from "../type/composite.ts";
@@ -79,7 +87,8 @@ class ProfileTreeViewDU<Fields extends Record<string, Type<unknown>>> extends Ba
 
     this._rootNode = this.type.tree_setActiveFields(this._rootNode, activeFields);
     if (hcByLevel !== null) {
-      hcByLevel[hcOffset].push(this._rootNode.left, this._rootNode.right, this._rootNode);
+      levelAtIndex(hcByLevel, hcOffset).push(this._rootNode.left, this._rootNode.right, this._rootNode);
+      getHashComputations(this._rootNode.right, hcOffset + 1, hcByLevel);
     }
   }
 

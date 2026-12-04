@@ -906,3 +906,21 @@ describe("Profile with absent optional fields merkleizes as its base StableConta
     expect(toHexString(view.hashTreeRoot())).toBe(expectedRoot({a: 5, b: 1, d: null}));
   });
 });
+
+describe("Profile ViewDU optional field toggle with more than 256 active fields bits", () => {
+  const activeFieldsBool = Array.from({length: 300}, (_, i) => i === 0 || i === 259);
+  const type = new ProfileType({a: byteType, b: new OptionalType(byteType)}, BitArray.fromBoolArray(activeFieldsBool));
+
+  it("batchHashTreeRoot matches hashTreeRoot of the value", () => {
+    const viewDU = type.toViewDU({a: 1, b: 2});
+    viewDU.batchHashTreeRoot();
+
+    viewDU.b = null;
+    expect(toHexString(viewDU.batchHashTreeRoot())).toBe(toHexString(type.hashTreeRoot({a: 1, b: null})));
+    viewDU.b = 3;
+    expect(toHexString(viewDU.batchHashTreeRoot())).toBe(toHexString(type.hashTreeRoot({a: 1, b: 3})));
+    expect(toHexString(type.deserializeToViewDU(viewDU.serialize()).hashTreeRoot())).toBe(
+      toHexString(type.hashTreeRoot({a: 1, b: 3}))
+    );
+  });
+});
