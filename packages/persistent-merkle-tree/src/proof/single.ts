@@ -21,6 +21,9 @@ export function createSingleProof(rootNode: Node, index: Gindex): [Uint8Array, U
 }
 
 export function createNodeFromSingleProof(gindex: Gindex, leaf: Uint8Array, witnesses: Uint8Array[]): Node {
+  if (gindex < 1) {
+    throw new Error("Invalid gindex");
+  }
   const depth = bitIndexBigInt(gindex);
   if (witnesses.length !== depth) {
     throw new Error(`Invalid witnesses length ${witnesses.length}, expected ${depth} for gindex ${gindex}`);
