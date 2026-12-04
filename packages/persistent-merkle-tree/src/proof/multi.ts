@@ -38,6 +38,11 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
   if (leaves.length !== gindices.length) {
     throw new Error("Leaves length should equal gindices length");
   }
+  for (const gindex of gindices) {
+    if (gindex < 1) {
+      throw new Error(`Invalid gindex ${gindex}`);
+    }
+  }
 
   const leafBitstrings = gindices.map((gindex) => gindex.toString(2));
   const witnessBitstrings = computeMultiProofBitstrings(leafBitstrings, false, SortOrder.Decreasing);
@@ -52,7 +57,7 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
   // level by level, starting from the bottom,
   // find the sibling, create the parent, store it in the next level up
   // the root is in level 1
-  const maxLevel = Math.max(leafBitstrings[0]?.length ?? 0, witnessBitstrings[0]?.length ?? 0);
+  const maxLevel = leafBitstrings.reduce((max, bitstring) => Math.max(max, bitstring.length), 0);
 
   const levels: Record<number, Record<string, Node>> = Object.fromEntries(
     Array.from({length: maxLevel}, (_, i) => [i + 1, {}])
@@ -62,11 +67,20 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
   for (let i = 0; i < leafBitstrings.length; i++) {
     const leafBitstring = leafBitstrings[i];
     const leaf = leaves[i];
+    if (leaf.length !== 32) {
+      throw new Error(`Invalid leaf length ${leaf.length}`);
+    }
+    if (levels[leafBitstring.length][leafBitstring]) {
+      throw new Error(`Duplicate gindex ${gindices[i]}`);
+    }
     levels[leafBitstring.length][leafBitstring] = LeafNode.fromRoot(leaf);
   }
   for (let i = 0; i < witnessBitstrings.length; i++) {
     const witnessBitstring = witnessBitstrings[i];
     const witness = witnesses[i];
+    if (witness.length !== 32) {
+      throw new Error(`Invalid witness length ${witness.length}`);
+    }
     levels[witnessBitstring.length][witnessBitstring] = LeafNode.fromRoot(witness);
   }
 
@@ -87,6 +101,10 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
       const siblingNode = level[siblingBitstring];
       if (!siblingNode) {
         throw new Error(`Sibling not found: ${siblingBitstring}`);
+      }
+
+      if (parentLevel[parentBitstring]) {
+        throw new Error(`Gindex ${BigInt(`0b${parentBitstring}`)} is an ancestor of another gindex`);
       }
 
       // store the parent node
