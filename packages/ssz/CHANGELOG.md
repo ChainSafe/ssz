@@ -16,6 +16,21 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
     * @chainsafe/as-sha256 bumped from 1.1.0 to 1.2.0
     * @chainsafe/persistent-merkle-tree bumped from 1.1.0 to 1.2.0
 
+## [1.9.3](https://github.com/ChainSafe/ssz/compare/ssz-v1.9.2...ssz-v1.9.3) (2026-12-04)
+
+
+### Bug Fixes
+
+* reject non-hex characters in fromHexString ([#585](https://github.com/ChainSafe/ssz/issues/585)) ([9fdcaf7](https://github.com/ChainSafe/ssz/commit/9fdcaf76a04ddbdc3b4f4462215f40c2fefdfdbd))
+* reject out-of-range uint values in `fromJson` ([#587](https://github.com/ChainSafe/ssz/issues/587)) ([637c21d](https://github.com/ChainSafe/ssz/commit/637c21db5432667ac2fc21e2b4f2b788a1de0d22))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @chainsafe/persistent-merkle-tree bumped to 1.3.2
+
 ## [1.9.2](https://github.com/ChainSafe/ssz/compare/ssz-v1.9.1...ssz-v1.9.2) (2026-12-03)
 
 

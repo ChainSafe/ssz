@@ -9,6 +9,13 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   * dependencies
     * @chainsafe/as-sha256 bumped to 0.4.2
 
+## [1.3.2](https://github.com/ChainSafe/ssz/compare/persistent-merkle-tree-v1.3.1...persistent-merkle-tree-v1.3.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* reject single proofs whose witness count does not match the gindex depth ([#588](https://github.com/ChainSafe/ssz/issues/588)) ([2d2378a](https://github.com/ChainSafe/ssz/commit/2d2378a09a87a480e626f7466254309d253094e2))
+
 ## [1.3.1](https://github.com/ChainSafe/ssz/compare/persistent-merkle-tree-v1.3.0...persistent-merkle-tree-v1.3.1) (2026-08-18)
 
 
