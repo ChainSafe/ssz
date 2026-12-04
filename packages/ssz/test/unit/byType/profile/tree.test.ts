@@ -848,3 +848,61 @@ describe("Profile with more than 256 active fields bits", () => {
     });
   }
 });
+
+describe("Profile with absent optional fields merkleizes as its base StableContainer", () => {
+  const optionalUint64 = new OptionalType(uint64NumType);
+  const stableType = new StableContainerType(
+    {a: optionalUint64, b: uint64NumType, c: new OptionalType(new ListBasicType(uint64NumType, 10)), d: optionalUint64},
+    8
+  );
+  const profileType = new ProfileType(
+    {a: optionalUint64, b: uint64NumType, d: optionalUint64},
+    BitArray.fromBoolArray([true, true, false, true, false, false, false, false])
+  );
+  type ProfileValue = ValueOf<typeof profileType>;
+
+  const values: ProfileValue[] = [
+    {a: null, b: 1, d: null},
+    {a: 5, b: 1, d: null},
+    {a: null, b: 1, d: 7},
+    {a: 5, b: 1, d: 7},
+  ];
+  const expectedRoot = (value: ProfileValue): string => toHexString(stableType.hashTreeRoot({...value, c: null}));
+
+  for (const value of values) {
+    const id = JSON.stringify(value);
+
+    it(`${id} value, tree, ViewDU and View roots`, () => {
+      const expected = expectedRoot(value);
+      expect(toHexString(profileType.hashTreeRoot(value))).toBe(expected);
+      expect(toHexString(profileType.toViewDU(value).hashTreeRoot())).toBe(expected);
+      expect(toHexString(profileType.toViewDU(value).batchHashTreeRoot())).toBe(expected);
+      expect(toHexString(profileType.toView(value).hashTreeRoot())).toBe(expected);
+      const bytes = profileType.serialize(value);
+      expect(toHexString(profileType.hashTreeRoot(profileType.deserialize(bytes)))).toBe(expected);
+      expect(toHexString(profileType.deserializeToViewDU(bytes).hashTreeRoot())).toBe(expected);
+    });
+  }
+
+  it("ViewDU setters update the root", () => {
+    const viewDU = profileType.toViewDU({a: 5, b: 1, d: 7});
+    viewDU.a = null;
+    expect(toHexString(viewDU.hashTreeRoot())).toBe(expectedRoot({a: null, b: 1, d: 7}));
+    viewDU.d = null;
+    expect(toHexString(viewDU.batchHashTreeRoot())).toBe(expectedRoot({a: null, b: 1, d: null}));
+    viewDU.a = 5;
+    expect(toHexString(viewDU.hashTreeRoot())).toBe(expectedRoot({a: 5, b: 1, d: null}));
+    expect(toHexString(profileType.deserializeToViewDU(viewDU.serialize()).hashTreeRoot())).toBe(
+      expectedRoot({a: 5, b: 1, d: null})
+    );
+  });
+
+  it("View setters update the root", () => {
+    const view = profileType.toView({a: 5, b: 1, d: 7});
+    view.a = null;
+    expect(toHexString(view.hashTreeRoot())).toBe(expectedRoot({a: null, b: 1, d: 7}));
+    view.a = 5;
+    view.d = null;
+    expect(toHexString(view.hashTreeRoot())).toBe(expectedRoot({a: 5, b: 1, d: null}));
+  });
+});

@@ -33,6 +33,10 @@ export type ContainerTypeGeneric<Fields extends Record<string, Type<unknown>>> =
   readonly fields: Fields;
   readonly fieldsEntries: FieldEntry<NonOptionalFields<Fields>>[];
   readonly activeFields: BitArray;
+
+  tree_getActiveFields: (node: Node) => BitArray;
+  tree_setActiveFields: (node: Node, activeFields: BitArray) => Node;
+  tree_setActiveField: (node: Node, chunkIndex: number, value: boolean) => Node;
 };
 
 export type ValueOfFields<Fields extends Record<string, Type<unknown>>> = {[K in keyof Fields]: ValueOf<Fields[K]>};
@@ -112,6 +116,7 @@ export function getProfileTreeViewClass<Fields extends Record<string, Type<unkno
           if (optional && value == null) {
             const leafNode = zeroNode(0);
             this.tree.setNodeAtDepth(this.type.depth, chunkIndex, leafNode);
+            this.tree.rootNode = this.type.tree_setActiveField(this.tree.rootNode, chunkIndex, false);
             return;
           }
 
@@ -119,6 +124,9 @@ export function getProfileTreeViewClass<Fields extends Record<string, Type<unkno
           const leafNode = leafNodePrev.clone();
           fieldType.tree_setToNode(leafNode, value);
           this.tree.setNodeAtDepth(this.type.depth, chunkIndex, leafNode);
+          if (optional) {
+            this.tree.rootNode = this.type.tree_setActiveField(this.tree.rootNode, chunkIndex, true);
+          }
         },
       });
     }
@@ -146,11 +154,15 @@ export function getProfileTreeViewClass<Fields extends Record<string, Type<unkno
         set: function (this: CustomProfileTreeView, value: unknown) {
           if (optional && value == null) {
             this.tree.setNodeAtDepth(this.type.depth, chunkIndex, zeroNode(0));
+            this.tree.rootNode = this.type.tree_setActiveField(this.tree.rootNode, chunkIndex, false);
             return;
           }
 
           const node = fieldType.commitView(value);
           this.tree.setNodeAtDepth(this.type.depth, chunkIndex, node);
+          if (optional) {
+            this.tree.rootNode = this.type.tree_setActiveField(this.tree.rootNode, chunkIndex, true);
+          }
         },
       });
     }

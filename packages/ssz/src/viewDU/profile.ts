@@ -1,4 +1,4 @@
-import {LeafNode, Node, getNodeAtDepth, zeroNode} from "@chainsafe/persistent-merkle-tree";
+import {HashComputationLevel, LeafNode, Node, getNodeAtDepth, zeroNode} from "@chainsafe/persistent-merkle-tree";
 import {ByteViews, Type} from "../type/abstract.ts";
 import {BasicType, isBasicType} from "../type/basic.ts";
 import {CompositeType, isCompositeType} from "../type/composite.ts";
@@ -47,6 +47,40 @@ class ProfileTreeViewDU<Fields extends Record<string, Type<unknown>>> extends Ba
     cache?: ContainerTreeViewDUCache
   ) {
     super(type, _rootNode, cache);
+  }
+
+  commit(hcOffset = 0, hcByLevel: HashComputationLevel[] | null = null): void {
+    const optionalChanged: number[] = [];
+    for (const index of this.nodesChanged) {
+      if (this.type.fieldsEntries[index].optional) optionalChanged.push(index);
+    }
+    for (const index of this.viewsChanged.keys()) {
+      if (this.type.fieldsEntries[index].optional) optionalChanged.push(index);
+    }
+
+    super.commit(hcOffset, hcByLevel);
+    if (optionalChanged.length === 0) {
+      return;
+    }
+
+    const activeFields = this.type.tree_getActiveFields(this._rootNode);
+    let activeFieldsChanged = false;
+    for (const index of optionalChanged) {
+      const {chunkIndex} = this.type.fieldsEntries[index];
+      const present = this.nodes[index] !== zeroNode(0);
+      if (activeFields.get(chunkIndex) !== present) {
+        activeFields.set(chunkIndex, present);
+        activeFieldsChanged = true;
+      }
+    }
+    if (!activeFieldsChanged) {
+      return;
+    }
+
+    this._rootNode = this.type.tree_setActiveFields(this._rootNode, activeFields);
+    if (hcByLevel !== null) {
+      hcByLevel[hcOffset].push(this._rootNode.left, this._rootNode.right, this._rootNode);
+    }
   }
 
   protected parseNodesChanged(nodesArray: ChangedNode[]): {indexes: number[]; nodes: Node[]} {
