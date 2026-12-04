@@ -46,6 +46,14 @@ runViewTestMutation({
         tv.set(1, true);
       },
     },
+    {
+      id: "mergeOrWith",
+      valueBefore: fromNum(4, 0b0101),
+      valueAfter: fromNum(4, 0b0111),
+      fn: (tv) => {
+        tv.mergeOrWith(fromNum(4, 0b0011));
+      },
+    },
   ],
 });
 
