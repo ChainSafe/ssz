@@ -1,6 +1,7 @@
 import {
   BranchNode,
   Gindex,
+  HashComputationLevel,
   Node,
   Tree,
   concatGindices,
@@ -201,8 +202,12 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     return view.node;
   }
 
-  commitViewDU(view: ContainerTreeViewDUType<Fields>): Node {
-    view.commit();
+  commitViewDU(
+    view: ContainerTreeViewDUType<Fields>,
+    hcOffset = 0,
+    hcByLevel: HashComputationLevel[] | null = null
+  ): Node {
+    view.commit(hcOffset, hcByLevel);
     return view.node;
   }
 
@@ -273,13 +278,13 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     start += optionalFieldsLen;
 
     let optionalIndex = 0;
-    for (let i = 0; i < this.fieldsEntries.length; i++) {
+    for (let i = 0, rangesIx = 0; i < this.fieldsEntries.length; i++) {
       const {fieldName, fieldType, optional} = this.fieldsEntries[i];
       if (optional && !optionalFields.get(optionalIndex++)) {
         value[fieldName] = null;
         continue;
       }
-      const fieldRange = fieldRanges[i];
+      const fieldRange = fieldRanges[rangesIx++];
       value[fieldName] = fieldType.value_deserializeFromBytes(
         data,
         start + fieldRange.start,
@@ -361,7 +366,7 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     start += optionalFieldsLen;
 
     let optionalIndex = -1;
-    for (let i = 0; i < this.fieldsEntries.length; i++) {
+    for (let i = 0, rangesIx = 0; i < this.fieldsEntries.length; i++) {
       const {fieldType, chunkIndex, optional} = this.fieldsEntries[i];
       if (optional) {
         optionalIndex++;
@@ -370,7 +375,7 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
         }
       }
 
-      const fieldRange = fieldRanges[i];
+      const fieldRange = fieldRanges[rangesIx++];
       nodes[chunkIndex] = fieldType.tree_deserializeFromBytes(data, start + fieldRange.start, start + fieldRange.end);
     }
 
@@ -532,6 +537,11 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
       data.uint8Array.subarray(start, start + optionalFieldsByteLen),
       this.optionalFieldsCount
     );
+    for (let i = this.optionalFieldsCount; i < optionalFieldsByteLen * 8; i++) {
+      if (optionalFields.get(i)) {
+        throw Error(`Invalid optional fields: bit ${i} set beyond ${this.optionalFieldsCount} optional fields`);
+      }
+    }
 
     const {variableOffsetsPosition, fixedEnd, fieldRangesFixedLen, isFixedLen} = computeSerdesData(
       optionalFields,
