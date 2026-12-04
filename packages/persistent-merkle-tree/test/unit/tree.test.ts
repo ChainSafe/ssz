@@ -280,6 +280,42 @@ describe("findDiffDepthi", () => {
       expect(findDiffDepthi(index0, index1)).to.be.equal(result);
     });
   }
+
+  const highestDiffBit = (from: number, to: number): number => (BigInt(from) ^ BigInt(to)).toString(2).length - 1;
+
+  it("matches the highest different bit around powers of 2 up to 2 ** 53", () => {
+    const values = new Set<number>([Number.MAX_SAFE_INTEGER - 1, Number.MAX_SAFE_INTEGER]);
+    for (let i = 0; i < 53; i++) {
+      values.add(2 ** i - 1);
+      values.add(2 ** i);
+      values.add(2 ** i + 1);
+      values.add(2 ** i + 2 ** Math.max(i - 1, 0));
+    }
+
+    for (const from of values) {
+      for (const to of values) {
+        if (from === to) continue;
+        expect(findDiffDepthi(from, to)).toEqualWithMessage(highestDiffBit(from, to), `from=${from} to=${to}`);
+      }
+    }
+  });
+
+  it("matches the highest different bit for random indexes up to 2 ** 53", () => {
+    for (let i = 0; i < 10_000; i++) {
+      const from = Math.floor(Math.random() * 2 ** 53);
+      const to = Math.floor(Math.random() * 2 ** 53);
+      if (from !== to) {
+        expect(findDiffDepthi(from, to)).toEqualWithMessage(highestDiffBit(from, to), `from=${from} to=${to}`);
+      }
+
+      const bit = 2 ** (i % 53);
+      const toSameHighBits = Math.floor(from / bit) % 2 === 0 ? from + bit : from - bit;
+      expect(findDiffDepthi(from, toSameHighBits)).toEqualWithMessage(
+        highestDiffBit(from, toSameHighBits),
+        `from=${from} to=${toSameHighBits}`
+      );
+    }
+  });
 });
 
 function getTreeRoots(tree: Tree, maxGindex: number): string[] {
