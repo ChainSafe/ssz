@@ -61,6 +61,25 @@ describe("proof equivalence", () => {
   }, 30_000);
 });
 
+describe("single proof", () => {
+  const node = createTree(3);
+  const gindex = BigInt(9);
+  const proof = createProof(node, {type: ProofType.single, gindex});
+  if (proof.type !== ProofType.single) throw Error("expected a single proof");
+
+  it("rejects extra witnesses", () => {
+    expect(() => createNodeFromProof({...proof, witnesses: [...proof.witnesses, new Uint8Array(32)]})).toThrow(
+      "Invalid witnesses length 4, expected 3 for gindex 9"
+    );
+  });
+
+  it("rejects missing witnesses", () => {
+    expect(() => createNodeFromProof({...proof, witnesses: proof.witnesses.slice(1)})).toThrow(
+      "Invalid witnesses length 2, expected 3 for gindex 9"
+    );
+  });
+});
+
 describe("proof serialize/deserialize", () => {
   it("should round trip", () => {
     const node = createTree(6);
