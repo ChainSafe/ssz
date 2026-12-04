@@ -44,9 +44,15 @@ export function nodeToTreeOffsetProof(
  */
 export function treeOffsetProofToNode(offsets: number[], leaves: Uint8Array[]): Node {
   if (!leaves.length) throw new Error("Proof must contain gt 0 leaves");
+  if (offsets.length !== leaves.length - 1) {
+    throw new Error(`Invalid offsets length ${offsets.length}, expected ${leaves.length - 1}`);
+  }
   if (leaves.length === 1) return LeafNode.fromRoot(leaves[0]);
   // the offset popped from the list is the # of leaves in the left subtree
   const pivot = offsets[0];
+  if (!Number.isInteger(pivot) || pivot < 1 || pivot >= leaves.length) {
+    throw new Error(`Invalid offset ${pivot} for ${leaves.length} leaves`);
+  }
   return new BranchNode(
     treeOffsetProofToNode(offsets.slice(1, pivot), leaves.slice(0, pivot)),
     treeOffsetProofToNode(offsets.slice(pivot), leaves.slice(pivot))
@@ -109,8 +115,12 @@ export function deserializeTreeOffsetProof(data: Uint8Array, byteOffset: number)
   const reader = new DataView(data.buffer, data.byteOffset, data.byteLength);
   // get # of leaves
   const leafCount = reader.getUint16(byteOffset, true);
-  if (data.length < (leafCount - 1) * 2 + leafCount * 32) {
-    throw new Error("Unable to deserialize tree offset proof: not enough bytes");
+  if (leafCount === 0) {
+    throw new Error("Unable to deserialize tree offset proof: no leaves");
+  }
+  const expectedLength = byteOffset + 2 + (leafCount - 1) * 2 + leafCount * 32;
+  if (data.length !== expectedLength) {
+    throw new Error(`Unable to deserialize tree offset proof: expected ${expectedLength} bytes, got ${data.length}`);
   }
   // get offsets
   const offsetsStartIndex = byteOffset + 2;

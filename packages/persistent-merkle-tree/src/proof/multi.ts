@@ -38,6 +38,11 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
   if (leaves.length !== gindices.length) {
     throw new Error("Leaves length should equal gindices length");
   }
+  for (const gindex of gindices) {
+    if (gindex < 1) {
+      throw new Error(`Invalid gindex ${gindex}`);
+    }
+  }
 
   const leafBitstrings = gindices.map((gindex) => gindex.toString(2));
   const witnessBitstrings = computeMultiProofBitstrings(leafBitstrings, false, SortOrder.Decreasing);
@@ -52,7 +57,7 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
   // level by level, starting from the bottom,
   // find the sibling, create the parent, store it in the next level up
   // the root is in level 1
-  const maxLevel = Math.max(leafBitstrings[0]?.length ?? 0, witnessBitstrings[0]?.length ?? 0);
+  const maxLevel = leafBitstrings.reduce((max, bitstring) => Math.max(max, bitstring.length), 0);
 
   const levels: Record<number, Record<string, Node>> = Object.fromEntries(
     Array.from({length: maxLevel}, (_, i) => [i + 1, {}])
@@ -62,11 +67,21 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
   for (let i = 0; i < leafBitstrings.length; i++) {
     const leafBitstring = leafBitstrings[i];
     const leaf = leaves[i];
+    if (leaf.length !== 32) {
+      throw new Error(`Invalid leaf length ${leaf.length}`);
+    }
+    const existingLeaf = levels[leafBitstring.length][leafBitstring];
+    if (existingLeaf && !rootsEqual(existingLeaf.root, leaf)) {
+      throw new Error(`Conflicting leaves for gindex ${gindices[i]}`);
+    }
     levels[leafBitstring.length][leafBitstring] = LeafNode.fromRoot(leaf);
   }
   for (let i = 0; i < witnessBitstrings.length; i++) {
     const witnessBitstring = witnessBitstrings[i];
     const witness = witnesses[i];
+    if (witness.length !== 32) {
+      throw new Error(`Invalid witness length ${witness.length}`);
+    }
     levels[witnessBitstring.length][witnessBitstring] = LeafNode.fromRoot(witness);
   }
 
@@ -91,6 +106,10 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
 
       // store the parent node
       const parentNode = isLeft ? new BranchNode(node, siblingNode) : new BranchNode(siblingNode, node);
+      const existingParent = parentLevel[parentBitstring];
+      if (existingParent && !rootsEqual(existingParent.root, parentNode.root)) {
+        throw new Error(`Leaf for gindex ${BigInt(`0b${parentBitstring}`)} does not match its descendants`);
+      }
       parentLevel[parentBitstring] = parentNode;
 
       // delete the used nodes
@@ -104,4 +123,12 @@ export function createNodeFromMultiProof(leaves: Uint8Array[], witnesses: Uint8A
     throw new Error("Internal consistency error: no root found");
   }
   return root;
+}
+
+function rootsEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
 }
