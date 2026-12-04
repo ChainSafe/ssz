@@ -1,4 +1,4 @@
-import {Gindex, gindexIterator} from "../gindex.ts";
+import {Gindex, bitIndexBigInt, gindexIterator} from "../gindex.ts";
 import {BranchNode, LeafNode, Node} from "../node.ts";
 
 export const ERR_INVALID_NAV = "Invalid tree navigation";
@@ -21,6 +21,13 @@ export function createSingleProof(rootNode: Node, index: Gindex): [Uint8Array, U
 }
 
 export function createNodeFromSingleProof(gindex: Gindex, leaf: Uint8Array, witnesses: Uint8Array[]): Node {
+  if (gindex < 1) {
+    throw new Error("Invalid gindex");
+  }
+  const depth = bitIndexBigInt(gindex);
+  if (witnesses.length !== depth) {
+    throw new Error(`Invalid witnesses length ${witnesses.length}, expected ${depth} for gindex ${gindex}`);
+  }
   let node: Node = LeafNode.fromRoot(leaf);
   const w = witnesses.slice().reverse();
   while (gindex > 1) {
