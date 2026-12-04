@@ -27,6 +27,13 @@ export function toHexString(bytes: Uint8Array | ByteVector): string {
   return hex;
 }
 
+function hexCharCodeToNibble(code: number): number {
+  if (code >= 48 && code <= 57) return code - 48; // 0-9
+  if (code >= 97 && code <= 102) return code - 87; // a-f
+  if (code >= 65 && code <= 70) return code - 55; // A-F
+  throw new Error(`hex string contains non-hex character code ${code}`);
+}
+
 export function fromHexString(hex: string): Uint8Array {
   if (typeof hex !== "string") {
     throw new Error(`hex argument type ${typeof hex} must be of type string`);
@@ -43,8 +50,14 @@ export function fromHexString(hex: string): Uint8Array {
   const byteLen = hex.length / 2;
   const bytes = new Uint8Array(byteLen);
   for (let i = 0; i < byteLen; i++) {
-    const byte = parseInt(hex.slice(i * 2, (i + 1) * 2), 16);
-    bytes[i] = byte;
+    // parseInt() silently ignores invalid characters: parseInt("zz", 16) is NaN,
+    // which becomes 0 when stored into a Uint8Array, and parseInt("1g", 16) is 1,
+    // keeping only the valid digit. Check each character while decoding instead
+    // of a separate validation pass, and reject non-hex input rather than
+    // decoding it as zero bytes.
+    const high = hexCharCodeToNibble(hex.charCodeAt(i * 2));
+    const low = hexCharCodeToNibble(hex.charCodeAt(i * 2 + 1));
+    bytes[i] = (high << 4) | low;
   }
   return bytes;
 }
