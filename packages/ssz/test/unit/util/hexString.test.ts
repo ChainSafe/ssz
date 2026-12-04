@@ -44,4 +44,9 @@ describe("util / byteArray / toHexString + fromHexString", () => {
   it("ByteVectorType.fromJson throw for non-hex string", () => {
     expect(() => new ByteVectorType(2).fromJson("0xzzzz")).toThrow(/non-hex/);
   });
+
+  // Upper and mixed case input must still decode, and toHexString() normalizes it
+  it("fromHexString decodes mixed-case hex string", () => {
+    expect(toHexString(fromHexString("0xAbCdEf"))).to.equal("0xabcdef");
+  });
 });
