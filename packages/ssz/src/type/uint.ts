@@ -50,6 +50,7 @@ export class UintNumberType extends BasicType<number> {
   readonly maxSize: number;
 
   private readonly maxDecimalStr: string;
+  private readonly maxJsonValue: number;
   private readonly clipInfinity: boolean;
   private readonly setBitwiseOR: boolean;
 
@@ -75,6 +76,8 @@ export class UintNumberType extends BasicType<number> {
     this.minSize = byteLength;
     this.maxSize = byteLength;
     this.maxDecimalStr = (BigInt(2) ** BigInt(this.byteLength * 8) - BigInt(1)).toString(10);
+    // uint64 is capped at MAX_SAFE_INTEGER to prevent decimal precision errors downstream
+    this.maxJsonValue = byteLength === 8 ? Number.MAX_SAFE_INTEGER : 2 ** (byteLength * 8) - 1;
 
     this.clipInfinity = opts?.clipInfinity === true;
     this.setBitwiseOR = opts?.setBitwiseOR === true;
@@ -192,7 +195,10 @@ export class UintNumberType extends BasicType<number> {
 
   fromJson(json: unknown): number {
     if (typeof json === "number") {
-      return json;
+      if (this.clipInfinity && json === Infinity) {
+        return Infinity;
+      }
+      return this.assertJsonValueInRange(json);
     }
 
     if (typeof json === "string") {
@@ -209,7 +215,7 @@ export class UintNumberType extends BasicType<number> {
         throw Error("JSON invalid number > MAX_SAFE_INTEGER");
       }
 
-      return num;
+      return this.assertJsonValueInRange(num);
     }
 
     if (typeof json === "bigint") {
@@ -217,10 +223,17 @@ export class UintNumberType extends BasicType<number> {
         // Throw to prevent decimal precision errors downstream
         throw Error("JSON invalid number > MAX_SAFE_INTEGER_BN");
       }
-      return Number(json);
+      return this.assertJsonValueInRange(Number(json));
     }
 
     throw Error(`JSON invalid type ${typeof json} expected number`);
+  }
+
+  private assertJsonValueInRange(num: number): number {
+    if (!Number.isInteger(num) || num < 0 || num > this.maxJsonValue) {
+      throw Error(`JSON invalid ${this.typeName} value ${num}`);
+    }
+    return num;
   }
 
   toJson(value: number): unknown {
@@ -255,6 +268,8 @@ export class UintBigintType extends BasicType<bigint> {
   readonly minSize: number;
   readonly maxSize: number;
 
+  private readonly maxValue: bigint;
+
   constructor(
     readonly byteLength: UintBigintByteLen,
     opts?: UintBigintOpts
@@ -269,6 +284,7 @@ export class UintBigintType extends BasicType<bigint> {
     }
 
     this.typeName = opts?.typeName ?? `uintBigint${byteLength * 8}`;
+    this.maxValue = BigInt(2) ** BigInt(byteLength * 8) - BigInt(1);
     this.byteLength = byteLength;
     this.itemsPerChunk = 32 / this.byteLength;
     this.fixedSize = byteLength;
@@ -388,9 +404,15 @@ export class UintBigintType extends BasicType<bigint> {
   // JSON
 
   fromJson(json: unknown): bigint {
-    if (typeof json === "bigint") return json;
-    if (typeof json === "string" || typeof json === "number") return BigInt(json);
-    throw Error(`JSON invalid type ${typeof json} expected bigint`);
+    let value: bigint;
+    if (typeof json === "bigint") value = json;
+    else if (typeof json === "string" || typeof json === "number") value = BigInt(json);
+    else throw Error(`JSON invalid type ${typeof json} expected bigint`);
+
+    if (value < BigInt(0) || value > this.maxValue) {
+      throw Error(`JSON invalid ${this.typeName} value out of range`);
+    }
+    return value;
   }
 
   toJson(value: bigint): unknown {
