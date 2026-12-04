@@ -3,6 +3,7 @@ import {ByteViews, Type} from "../type/abstract.ts";
 import {BasicType, isBasicType} from "../type/basic.ts";
 import {CompositeType, isCompositeType} from "../type/composite.ts";
 import {OptionalType} from "../type/optional.ts";
+import {byteArrayEquals} from "../util/byteArray.ts";
 import {BitArray} from "../value/bitArray.ts";
 import {StableContainerTypeGeneric, computeSerdesData} from "../view/stableContainer.ts";
 import {TreeViewDU} from "./abstract.ts";
@@ -70,6 +71,13 @@ class StableContainerTreeViewDU<Fields extends Record<string, Type<unknown>>> ex
     if (hcByLevel !== null) {
       hcByLevel[hcOffset].push(this._rootNode.left, this._rootNode.right, this._rootNode);
     }
+  }
+
+  isCacheDirty(): boolean {
+    return (
+      super.isCacheDirty() ||
+      !byteArrayEquals(this.activeFields.uint8Array, this.type.tree_getActiveFields(this._rootNode).uint8Array)
+    );
   }
 
   protected clearCache(): void {

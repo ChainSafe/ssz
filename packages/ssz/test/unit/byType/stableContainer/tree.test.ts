@@ -140,6 +140,22 @@ describe("StableContainer clone with optional fields", () => {
     expect(toHexString(view.hashTreeRoot())).toBe(toHexString(type.hashTreeRoot(value)));
   });
 
+  it("clone drops an uncommitted optional field holding a non-TreeViewDU value", () => {
+    const unionType = new StableContainerType(
+      {a: uint64NumType, u: new OptionalType(new UnionType([new NoneType(), uint64NumType]))},
+      8
+    );
+    const unionValue = {a: 1, u: null};
+    const view = unionType.toViewDU(unionValue);
+    view.u = {selector: 1, value: 7};
+
+    const cloned = view.clone();
+    expect(cloned.u).toBeNull();
+    expect(unionType.toJson(cloned.toValue())).toEqual(unionType.toJson(unionValue));
+    expect(toHexString(cloned.serialize())).toBe(toHexString(unionType.serialize(unionValue)));
+    expect(toHexString(cloned.hashTreeRoot())).toBe(toHexString(unionType.hashTreeRoot(unionValue)));
+  });
+
   it("changes to the original after clone do not affect the clone", () => {
     const view = type.toViewDU(value);
     const cloned = view.clone();
