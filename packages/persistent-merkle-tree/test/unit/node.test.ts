@@ -154,6 +154,29 @@ describe("setUint getUint - some big values", () => {
   }
 });
 
+describe("bitwiseOrUint getUint - 8 bytes", () => {
+  const bytes = 8;
+
+  for (const value of [1, 0xffffffff, 0xffffffff + 1, Number.MAX_SAFE_INTEGER]) {
+    for (const offset of [0, 8, 24]) {
+      it(`bitwiseOrUint getUint value ${value} offset ${offset}`, () => {
+        const leafNode = LeafNode.fromZero();
+        leafNode.bitwiseOrUint(bytes, offset, value);
+        expect(leafNode.getUint(bytes, offset)).toEqual(value);
+      });
+    }
+  }
+
+  it("bitwiseOrUint into a non-zero value", () => {
+    const leafNode = LeafNode.fromZero();
+    leafNode.setUint(bytes, 8, 0xf0 * 2 ** 32 + 0x0f);
+    leafNode.bitwiseOrUint(bytes, 8, 0x0f * 2 ** 32 + 0xf0);
+    expect(leafNode.getUint(bytes, 8)).toEqual(0xff * 2 ** 32 + 0xff);
+    expect(leafNode.getUint(bytes, 0)).toEqual(0);
+    expect(leafNode.getUint(bytes, 16)).toEqual(0);
+  });
+});
+
 describe("setUintBigint getUintBigint - some big values", () => {
   for (const value of [
     BigInt(Number.MAX_SAFE_INTEGER),

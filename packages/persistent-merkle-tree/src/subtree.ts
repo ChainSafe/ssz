@@ -12,7 +12,7 @@ export function subtreeFillToDepth(bottom: Node, depth: number): Node {
 }
 
 export function subtreeFillToLength(bottom: Node, depth: number, length: number): Node {
-  const maxLength = 1 << depth;
+  const maxLength = 2 ** depth;
   if (length > maxLength) throw new Error("ERR_TOO_MANY_NODES");
   if (length === maxLength) return subtreeFillToDepth(bottom, depth);
 
@@ -25,7 +25,7 @@ export function subtreeFillToLength(bottom: Node, depth: number, length: number)
     return new BranchNode(bottom, length > 1 ? bottom : zeroNode(0));
   }
 
-  const pivot = maxLength >> 1;
+  const pivot = maxLength / 2;
   if (length <= pivot) {
     return new BranchNode(subtreeFillToLength(bottom, depth - 1, length), zeroNode(depth - 1));
   }
