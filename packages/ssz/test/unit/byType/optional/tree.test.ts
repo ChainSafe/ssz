@@ -52,6 +52,7 @@ describe("Optional tree serialization", () => {
   const uint16Type = new UintNumberType(2);
 
   const values: {id: string; type: OptionalType<Type<unknown>>; value: unknown}[] = [
+    {id: "null", type: new OptionalType(new ByteListType(10)), value: null},
     {id: "Uint16", type: new OptionalType(uint16Type), value: 5},
     {id: "Fixed Container", type: new OptionalType(SimpleObject), value: {a: 9, b: 11}},
     {id: "ByteList", type: new OptionalType(new ByteListType(10)), value: Uint8Array.from([1, 2, 3])},
