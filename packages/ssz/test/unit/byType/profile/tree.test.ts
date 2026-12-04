@@ -801,3 +801,26 @@ describe("Profile batchHashTreeRoot after hashTreeRoot", () => {
     expect(viewDU.batchHashTreeRoot()).toEqual(parentType.hashTreeRoot({x: 1, child: {a: 1, b: 9}}));
   });
 });
+
+describe("Profile deserialize absent optional fields", () => {
+  const type = new ProfileType(
+    {a: new OptionalType(uint64NumType), list: new OptionalType(new ListBasicType(uint64NumType, 8)), b: uint64NumType},
+    BitArray.fromBoolArray([true, false, true, true])
+  );
+
+  const values: Record<string, ValueOf<typeof type>> = {
+    "fixed-size field absent": {a: null, list: [1, 2], b: 7},
+    "variable-size field absent": {a: 1, list: null, b: 7},
+    "all optional fields absent": {a: null, list: null, b: 7},
+  };
+
+  for (const [id, value] of Object.entries(values)) {
+    it(id, () => {
+      const serialized = type.serialize(value);
+      expect(type.deserialize(serialized)).toEqual(value);
+      const viewDU = type.deserializeToViewDU(serialized);
+      expect(viewDU.toValue()).toEqual(value);
+      expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot(value));
+    });
+  }
+});
