@@ -1,4 +1,11 @@
-import {HashComputationLevel, LeafNode, Node, getNodeAtDepth, zeroNode} from "@chainsafe/persistent-merkle-tree";
+import {
+  HashComputationLevel,
+  LeafNode,
+  Node,
+  getNodeAtDepth,
+  levelAtIndex,
+  zeroNode,
+} from "@chainsafe/persistent-merkle-tree";
 import {ByteViews, Type} from "../type/abstract.ts";
 import {BasicType, isBasicType} from "../type/basic.ts";
 import {CompositeType, isCompositeType} from "../type/composite.ts";
@@ -65,10 +72,15 @@ class StableContainerTreeViewDU<Fields extends Record<string, Type<unknown>>> ex
   }
 
   commit(hcOffset = 0, hcByLevel: HashComputationLevel[] | null = null): void {
+    const isChanged = this.nodesChanged.size > 0 || this.viewsChanged.size > 0;
     super.commit(hcOffset, hcByLevel);
+    if (!isChanged) {
+      return;
+    }
+
     this._rootNode = this.type.tree_setActiveFields(this._rootNode, this.activeFields);
     if (hcByLevel !== null) {
-      hcByLevel[hcOffset].push(this._rootNode.left, this._rootNode.right, this._rootNode);
+      levelAtIndex(hcByLevel, hcOffset).push(this._rootNode.left, this._rootNode.right, this._rootNode);
     }
   }
 

@@ -771,3 +771,39 @@ describe("StableContainer optional fields", () => {
     expect(view.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, b: 2, list: [3]}));
   });
 });
+
+describe("StableContainer batchHashTreeRoot after hashTreeRoot", () => {
+  const childType = new StableContainerType({a: new OptionalType(uint64NumType), b: uint64NumType}, 8);
+  const value = {a: 1, b: 2};
+
+  it("unchanged ViewDU", () => {
+    const viewDU = childType.toViewDU(value);
+    viewDU.hashTreeRoot();
+    expect(viewDU.batchHashTreeRoot()).toEqual(childType.hashTreeRoot(value));
+  });
+
+  it("modify child of a Container", () => {
+    const parentType = new ContainerType({x: uint64NumType, child: childType});
+    const viewDU = parentType.toViewDU({x: 1, child: value});
+    viewDU.hashTreeRoot();
+    viewDU.child.b = 9;
+    expect(viewDU.batchHashTreeRoot()).toEqual(parentType.hashTreeRoot({x: 1, child: {a: 1, b: 9}}));
+  });
+
+  it("read child of a Container then modify another field", () => {
+    const parentType = new ContainerType({x: uint64NumType, child: childType});
+    const viewDU = parentType.toViewDU({x: 1, child: value});
+    viewDU.hashTreeRoot();
+    expect(viewDU.child.b).toBe(2);
+    viewDU.x = 9;
+    expect(viewDU.batchHashTreeRoot()).toEqual(parentType.hashTreeRoot({x: 9, child: value}));
+  });
+
+  it("modify item of a ListCompositeType", () => {
+    const listType = new ListCompositeType(childType, 4);
+    const viewDU = listType.toViewDU([value]);
+    viewDU.hashTreeRoot();
+    viewDU.get(0).b = 9;
+    expect(viewDU.batchHashTreeRoot()).toEqual(listType.hashTreeRoot([{a: 1, b: 9}]));
+  });
+});

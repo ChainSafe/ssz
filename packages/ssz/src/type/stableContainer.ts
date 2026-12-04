@@ -1,6 +1,7 @@
 import {
   BranchNode,
   Gindex,
+  HashComputationLevel,
   LeafNode,
   Node,
   Tree,
@@ -193,8 +194,12 @@ export class StableContainerType<Fields extends Record<string, Type<unknown>>> e
     return view.node;
   }
 
-  commitViewDU(view: ContainerTreeViewDUType<Fields>): Node {
-    view.commit();
+  commitViewDU(
+    view: ContainerTreeViewDUType<Fields>,
+    hcOffset = 0,
+    hcByLevel: HashComputationLevel[] | null = null
+  ): Node {
+    view.commit(hcOffset, hcByLevel);
     return view.node;
   }
 

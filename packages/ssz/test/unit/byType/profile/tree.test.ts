@@ -786,3 +786,18 @@ describe("Profile optional fields", () => {
     expect(view.hashTreeRoot()).toEqual(type.hashTreeRoot({a: null, list: null, b: 2}));
   });
 });
+
+describe("Profile batchHashTreeRoot after hashTreeRoot", () => {
+  const childType = new ProfileType(
+    {a: new OptionalType(uint64NumType), b: uint64NumType},
+    BitArray.fromBoolArray([true, true, false, false])
+  );
+
+  it("modify child of a Container", () => {
+    const parentType = new ContainerType({x: uint64NumType, child: childType});
+    const viewDU = parentType.toViewDU({x: 1, child: {a: 1, b: 2}});
+    viewDU.hashTreeRoot();
+    viewDU.child.b = 9;
+    expect(viewDU.batchHashTreeRoot()).toEqual(parentType.hashTreeRoot({x: 1, child: {a: 1, b: 9}}));
+  });
+});

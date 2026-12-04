@@ -1,6 +1,7 @@
 import {
   BranchNode,
   Gindex,
+  HashComputationLevel,
   Node,
   Tree,
   concatGindices,
@@ -201,8 +202,12 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     return view.node;
   }
 
-  commitViewDU(view: ContainerTreeViewDUType<Fields>): Node {
-    view.commit();
+  commitViewDU(
+    view: ContainerTreeViewDUType<Fields>,
+    hcOffset = 0,
+    hcByLevel: HashComputationLevel[] | null = null
+  ): Node {
+    view.commit(hcOffset, hcByLevel);
     return view.node;
   }
 
