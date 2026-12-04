@@ -537,6 +537,11 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
       data.uint8Array.subarray(start, start + optionalFieldsByteLen),
       this.optionalFieldsCount
     );
+    for (let i = this.optionalFieldsCount; i < optionalFieldsByteLen * 8; i++) {
+      if (optionalFields.get(i)) {
+        throw Error(`Invalid optional fields: bit ${i} set beyond ${this.optionalFieldsCount} optional fields`);
+      }
+    }
 
     const {variableOffsetsPosition, fixedEnd, fieldRangesFixedLen, isFixedLen} = computeSerdesData(
       optionalFields,

@@ -587,6 +587,11 @@ export class StableContainerType<Fields extends Record<string, Type<unknown>>> e
     const activeFieldsByteLen = Math.ceil(this.maxChunkCount / 8);
     // active fields bitvector, do not mutate
     const activeFields = new BitArray(data.uint8Array.subarray(start, start + activeFieldsByteLen), this.maxChunkCount);
+    for (let i = this.fieldsEntries.length; i < activeFieldsByteLen * 8; i++) {
+      if (activeFields.get(i)) {
+        throw Error(`Invalid active fields: bit ${i} set beyond ${this.fieldsEntries.length} fields`);
+      }
+    }
 
     const {variableOffsetsPosition, fixedEnd, fieldRangesFixedLen, isFixedLen} = computeSerdesData(
       activeFields,
