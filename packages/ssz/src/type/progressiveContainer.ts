@@ -19,7 +19,7 @@ import {Case} from "../util/strings.ts";
 import {Require} from "../util/types.ts";
 import {BitArray} from "../value/bitArray.ts";
 import {TreeView} from "../view/abstract.ts";
-import {TreeViewDU} from "../viewDU/abstract.ts";
+import {TreeViewDU, hasDirtyViews} from "../viewDU/abstract.ts";
 import {Type, ValueOf} from "./abstract.ts";
 import {BasicType, isBasicType} from "./basic.ts";
 import {
@@ -485,6 +485,10 @@ class ProgressiveContainerTreeViewDU<Fields extends Record<string, Type<unknown>
 
   get cache(): {nodes: Node[]; caches: unknown[]} {
     return {nodes: this.nodes, caches: this.caches};
+  }
+
+  isCacheDirty(): boolean {
+    return this.nodesChanged.size > 0 || hasDirtyViews(this.viewsChanged, this.nodes);
   }
 
   commit(hcOffset = 0, hcByLevel: HashComputationLevel[] | null = null): void {

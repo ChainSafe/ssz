@@ -22,7 +22,7 @@ import {ValueWithCachedPermanentRoot, cacheRoot, symbolCachedPermanentRoot} from
 import {namedClass} from "../util/named.ts";
 import {Require} from "../util/types.ts";
 import {TreeView} from "../view/abstract.ts";
-import {TreeViewDU} from "../viewDU/abstract.ts";
+import {TreeViewDU, hasDirtyViews} from "../viewDU/abstract.ts";
 import {ValueOf} from "./abstract.ts";
 import {ArrayType} from "./array.ts";
 import {
@@ -858,6 +858,10 @@ export class ProgressiveListCompositeTreeViewDU<
 
   get cache(): ProgressiveListCompositeTreeViewDUCache {
     return {nodes: this.nodes, caches: this.caches, nodesPopulated: this.nodesPopulated};
+  }
+
+  isCacheDirty(): boolean {
+    return hasDirtyViews(this.viewsChanged, this.nodes);
   }
 
   commit(hcOffset = 0, hcByLevel: HashComputationLevel[] | null = null): void {

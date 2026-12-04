@@ -10,7 +10,7 @@ import {ByteViews, Type} from "../type/abstract.ts";
 import {BasicType, isBasicType} from "../type/basic.ts";
 import {CompositeType, CompositeTypeAny, isCompositeType} from "../type/composite.ts";
 import {BasicContainerTypeGeneric, ContainerTypeGeneric} from "../view/container.ts";
-import {TreeViewDU} from "./abstract.ts";
+import {TreeViewDU, hasDirtyViews} from "./abstract.ts";
 
 export type FieldsViewDU<Fields extends Record<string, Type<unknown>>> = {
   [K in keyof Fields]: Fields[K] extends CompositeType<unknown, unknown, infer TVDU>
@@ -73,6 +73,10 @@ export class BasicContainerTreeViewDU<Fields extends Record<string, Type<unknown
       caches: this.caches,
       nodesPopulated: this.nodesPopulated,
     };
+  }
+
+  isCacheDirty(): boolean {
+    return this.nodesChanged.size > 0 || hasDirtyViews(this.viewsChanged, this.nodes);
   }
 
   /**

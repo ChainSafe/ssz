@@ -156,7 +156,7 @@ export class PartialListCompositeTreeViewDU<
   clone(dontTransferCache?: boolean): this {
     if (dontTransferCache) return this.rootNodeToViewDU(this.node) as this;
 
-    const cache = this.cache;
+    const cache = this.isCacheDirty() ? undefined : this.cache;
     this.clearCache();
     return this.rootNodeToViewDU(this.node, cache) as this;
   }

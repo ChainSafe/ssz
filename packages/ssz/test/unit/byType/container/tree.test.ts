@@ -227,6 +227,40 @@ runViewTestMutation({
   ],
 });
 
+describe("ContainerViewDU clone with uncommitted changes", () => {
+  const innerType = new ContainerType({a: uint64NumInfType, b: uint64NumInfType});
+  const outerType = new ContainerType({inner: innerType, c: uint64NumInfType});
+
+  it("does not transfer uncommitted changes of a cached child view", () => {
+    const view = outerType.toViewDU({inner: {a: 1, b: 2}, c: 3});
+    view.inner.a = 10;
+    view.commit();
+    view.inner.a = 20;
+
+    const cloned = view.clone();
+    const expected = {inner: {a: 10, b: 2}, c: 3};
+    expect(cloned.inner.a).toBe(10);
+    expect(cloned.toValue()).toEqual(expected);
+    expect(toHexString(cloned.serialize())).toBe(toHexString(outerType.serialize(expected)));
+    expect(toHexString(cloned.hashTreeRoot())).toBe(toHexString(outerType.hashTreeRoot(expected)));
+    expect(view.inner.a).toBe(10);
+  });
+
+  it("transfers caches when there are no uncommitted changes", () => {
+    const view = outerType.toViewDU({inner: {a: 1, b: 2}, c: 3});
+    view.inner.a = 10;
+    view.commit();
+    expect(view.inner.a).toBe(10);
+
+    const {nodes, caches} = view.cache as {nodes: unknown[]; caches: unknown[]};
+    const cloned = view.clone();
+    const clonedCache = cloned.cache as {nodes: unknown[]; caches: unknown[]};
+    expect(clonedCache.nodes).toBe(nodes);
+    expect(clonedCache.caches).toBe(caches);
+    expect(cloned.inner.a).toBe(10);
+  });
+});
+
 describe("ContainerViewDU batchHashTreeRoot", () => {
   const childContainerType = new ContainerType({f0: uint64NumInfType, f1: uint64NumInfType});
   const unionType = new UnionType([new NoneType(), uint64NumType]);

@@ -72,6 +72,11 @@ class StableContainerTreeViewDU<Fields extends Record<string, Type<unknown>>> ex
     }
   }
 
+  protected clearCache(): void {
+    super.clearCache();
+    this.activeFields = this.type.tree_getActiveFields(this._rootNode);
+  }
+
   /**
    * Same method to `type/container.ts` that call ViewDU.serializeToBytes() of internal fields.
    */

@@ -64,6 +64,10 @@ export class ArrayBasicTreeViewDU<ElementType extends BasicType<unknown>> extend
     };
   }
 
+  isCacheDirty(): boolean {
+    return this.nodesChanged.size > 0 || this.dirtyLength;
+  }
+
   /**
    * Get element at `index`. Returns the Basic element type value directly
    */
