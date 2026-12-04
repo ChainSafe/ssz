@@ -87,4 +87,22 @@ describe("proof serialize/deserialize", () => {
     const actual = deserializeProof(serializeProof(expected));
     expect(actual).toEqual(expected);
   });
+
+  it("rejects a tree offset proof with missing or extra bytes", () => {
+    const node = createTree(6);
+    const bytes = serializeProof(createProof(node, {type: ProofType.treeOffset, gindices: [BigInt(7)]}));
+    for (const length of [bytes.length - 3, bytes.length - 2, bytes.length - 1, bytes.length + 1]) {
+      const data = new Uint8Array(length);
+      data.set(bytes.subarray(0, length));
+      expect(() => deserializeProof(data), `length ${length}`).toThrow(
+        `Unable to deserialize tree offset proof: expected ${bytes.length} bytes, got ${length}`
+      );
+    }
+  });
+
+  it("rejects a tree offset proof without leaves", () => {
+    expect(() => deserializeProof(Uint8Array.from([1, 0, 0]))).toThrow(
+      "Unable to deserialize tree offset proof: no leaves"
+    );
+  });
 });
