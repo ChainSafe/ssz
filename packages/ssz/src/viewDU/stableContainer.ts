@@ -2,6 +2,7 @@ import {
   HashComputationLevel,
   LeafNode,
   Node,
+  getHashComputations,
   getNodeAtDepth,
   levelAtIndex,
   zeroNode,
@@ -81,6 +82,7 @@ class StableContainerTreeViewDU<Fields extends Record<string, Type<unknown>>> ex
     this._rootNode = this.type.tree_setActiveFields(this._rootNode, this.activeFields);
     if (hcByLevel !== null) {
       levelAtIndex(hcByLevel, hcOffset).push(this._rootNode.left, this._rootNode.right, this._rootNode);
+      getHashComputations(this._rootNode.right, hcOffset + 1, hcByLevel);
     }
   }
 

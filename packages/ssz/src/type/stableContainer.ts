@@ -778,7 +778,7 @@ export function getActiveFields(rootNode: Node, bitLen: number): BitArray {
   const depth = countToDepth(BigInt(Math.ceil(activeFieldsBuf.length / 32)));
   const nodes = getNodesAtDepth(rootNode.right, depth, 0, Math.ceil(bitLen / 256));
   for (let i = 0; i < nodes.length; i++) {
-    activeFieldsBuf.set(nodes[i].root, i * 32);
+    activeFieldsBuf.set(nodes[i].root.subarray(0, activeFieldsBuf.length - i * 32), i * 32);
   }
 
   return new BitArray(activeFieldsBuf, bitLen);
@@ -807,7 +807,7 @@ export function setActiveFields(rootNode: Node, activeFields: BitArray): Node {
 }
 
 export function getActiveField(rootNode: Node, bitLen: number, fieldIndex: number): boolean {
-  const hIndex = Math.floor(fieldIndex / 32);
+  const hIndex = Math.floor((fieldIndex % 256) / 32);
   const hBitIndex = fieldIndex % 32;
 
   // fast path for depth 1, the bitvector fits in one chunk
@@ -817,16 +817,16 @@ export function getActiveField(rootNode: Node, bitLen: number, fieldIndex: numbe
   }
 
   const chunkCount = Math.ceil(bitLen / 256);
-  const chunkIx = bitLen % 256;
+  const chunkIx = Math.floor(fieldIndex / 256);
   const depth = Math.ceil(Math.log2(chunkCount));
 
-  const chunk = getNode(rootNode, toGindex(depth, BigInt(chunkIx)));
+  const chunk = getNode(rootNode.right, toGindex(depth, BigInt(chunkIx)));
   const h = getNodeH(chunk, hIndex);
   return Boolean(h & (1 << hBitIndex));
 }
 
 export function setActiveField(rootNode: Node, bitLen: number, fieldIndex: number, value: boolean): Node {
-  const byteIx = Math.floor(fieldIndex / 8);
+  const byteIx = Math.floor((fieldIndex % 256) / 8);
   const bitIx = fieldIndex % 8;
 
   // fast path for depth 1, the bitvector fits in one chunk
@@ -839,10 +839,10 @@ export function setActiveField(rootNode: Node, bitLen: number, fieldIndex: numbe
   }
 
   const chunkCount = Math.ceil(bitLen / 256);
-  const chunkIx = bitLen % 256;
+  const chunkIx = Math.floor(fieldIndex / 256);
   const depth = Math.ceil(Math.log2(chunkCount));
   const activeFieldsNode = rootNode.right;
-  const newActiveFieldsNode = setNodeWithFn(activeFieldsNode, BigInt(2 * depth + chunkIx), (node) => {
+  const newActiveFieldsNode = setNodeWithFn(activeFieldsNode, toGindex(depth, BigInt(chunkIx)), (node) => {
     const chunkBuf = node.root;
     setBit(chunkBuf, byteIx, bitIx, value);
     return LeafNode.fromRoot(chunkBuf);
@@ -876,7 +876,9 @@ export function mixInActiveFields(root: Uint8Array, activeFields: BitArray, outp
   }
 
   const chunkCount = Math.ceil(activeFields.uint8Array.length / 32);
-  merkleizeBlocksBytes(activeFields.uint8Array, chunkCount, activeFieldsSingleChunk, 0);
+  const activeFieldsBlocksBytes = new Uint8Array(Math.ceil(activeFields.uint8Array.length / 64) * 64);
+  activeFieldsBlocksBytes.set(activeFields.uint8Array);
+  merkleizeBlocksBytes(activeFieldsBlocksBytes, chunkCount, activeFieldsSingleChunk, 0);
   // 1 chunk for root, 1 chunk for activeFields
   merkleizeBlocksBytes(mixInActiveFieldsBlockBytes, 2, output, offset);
 }

@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {Tree, getNodesAtDepth, zeroHash, zeroNode} from "@chainsafe/persistent-merkle-tree";
 import {describe, expect, it} from "vitest";
 import {
@@ -20,7 +21,7 @@ import {
   VectorCompositeType,
   toHexString,
 } from "../../../../src/index.ts";
-import {uint64NumInfType, uint64NumType} from "../../../utils/primitiveTypes.ts";
+import {byteType, uint64NumInfType, uint64NumType} from "../../../utils/primitiveTypes.ts";
 import {runViewTestMutation} from "../runViewTestMutation.ts";
 
 // Test both ContainerType, ContainerNodeStructType only if
@@ -805,5 +806,72 @@ describe("StableContainer batchHashTreeRoot after hashTreeRoot", () => {
     viewDU.hashTreeRoot();
     viewDU.get(0).b = 9;
     expect(viewDU.batchHashTreeRoot()).toEqual(listType.hashTreeRoot([{a: 1, b: 9}]));
+  });
+});
+
+describe("StableContainer with maxFields > 256", () => {
+  const maxFields = 300;
+  const fieldCount = 260;
+  const type = new StableContainerType(
+    Object.fromEntries(Array.from({length: fieldCount}, (_, i) => [`f${i}`, new OptionalType(byteType)])),
+    maxFields
+  );
+  const value: Record<string, number | null> = Object.fromEntries(
+    Array.from({length: fieldCount}, (_, i) => [`f${i}`, null])
+  );
+  value.f0 = 1;
+  value.f259 = 2;
+  const valueNoF259 = {...value, f259: null};
+
+  function getExpectedRoot(v: Record<string, number | null>): Uint8Array {
+    const fieldRoots = Array.from({length: maxFields}, (_, i) => {
+      const root = new Uint8Array(32);
+      root[0] = v[`f${i}`] ?? 0;
+      return root;
+    });
+    const activeFields = BitArray.fromBoolArray(Array.from({length: maxFields}, (_, i) => v[`f${i}`] != null));
+    const fieldsRoot = new VectorCompositeType(new ByteVectorType(32), maxFields).hashTreeRoot(fieldRoots);
+    const activeFieldsRoot = new BitVectorType(maxFields).hashTreeRoot(activeFields);
+    return new Uint8Array(createHash("sha256").update(fieldsRoot).update(activeFieldsRoot).digest());
+  }
+
+  const expectedRoot = getExpectedRoot(value);
+
+  it("value hashTreeRoot", () => {
+    expect(type.hashTreeRoot(value)).toEqual(expectedRoot);
+    expect(type.hashTreeRoot(valueNoF259)).toEqual(getExpectedRoot(valueNoF259));
+  });
+
+  it("ViewDU set field above index 255", () => {
+    const viewDU = type.toViewDU(valueNoF259);
+    expect(viewDU.f259).toBeNull();
+    viewDU.f259 = 2;
+    expect(viewDU.hashTreeRoot()).toEqual(expectedRoot);
+    expect(viewDU.serialize()).toEqual(type.serialize(value));
+  });
+
+  it("ViewDU batchHashTreeRoot set field above index 255", () => {
+    expect(type.toViewDU(value).batchHashTreeRoot()).toEqual(expectedRoot);
+    const viewDU = type.toViewDU(valueNoF259);
+    viewDU.batchHashTreeRoot();
+    viewDU.f259 = 2;
+    expect(viewDU.batchHashTreeRoot()).toEqual(expectedRoot);
+  });
+
+  it("TreeView set field above index 255", () => {
+    const view = type.toView(valueNoF259);
+    expect(view.f259).toBeNull();
+    view.f259 = 2;
+    expect(view.f259).toBe(2);
+    expect(view.hashTreeRoot()).toEqual(expectedRoot);
+    view.f259 = null;
+    expect(view.f259).toBeNull();
+    expect(view.hashTreeRoot()).toEqual(getExpectedRoot(valueNoF259));
+  });
+
+  it("deserialize", () => {
+    const serialized = type.serialize(value);
+    expect(type.deserialize(serialized)).toEqual(value);
+    expect(type.deserializeToViewDU(serialized).hashTreeRoot()).toEqual(expectedRoot);
   });
 });

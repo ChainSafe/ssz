@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 import {Tree, zeroNode} from "@chainsafe/persistent-merkle-tree";
 import {describe, expect, it} from "vitest";
 import {
@@ -21,7 +22,7 @@ import {
   VectorCompositeType,
   toHexString,
 } from "../../../../src/index.ts";
-import {uint64NumInfType, uint64NumType} from "../../../utils/primitiveTypes.ts";
+import {byteType, uint64NumInfType, uint64NumType} from "../../../utils/primitiveTypes.ts";
 import {runViewTestMutation} from "../runViewTestMutation.ts";
 
 // Test both ContainerType, ContainerNodeStructType only if
@@ -821,6 +822,29 @@ describe("Profile deserialize absent optional fields", () => {
       const viewDU = type.deserializeToViewDU(serialized);
       expect(viewDU.toValue()).toEqual(value);
       expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot(value));
+    });
+  }
+});
+
+describe("Profile with more than 256 active fields bits", () => {
+  for (const bitLen of [300, 512]) {
+    it(`hashTreeRoot with ${bitLen} bits`, () => {
+      const activeFieldsBool = Array.from({length: bitLen}, (_, i) => i === 0 || i === 259);
+      const type = new ProfileType({a: byteType, b: byteType}, BitArray.fromBoolArray(activeFieldsBool));
+      const value = {a: 1, b: 2};
+
+      const fieldRoots = Array.from({length: bitLen}, () => new Uint8Array(32));
+      fieldRoots[0][0] = 1;
+      fieldRoots[259][0] = 2;
+      const fieldsRoot = new VectorCompositeType(new ByteVectorType(32), bitLen).hashTreeRoot(fieldRoots);
+      const activeFieldsRoot = new BitVectorType(bitLen).hashTreeRoot(BitArray.fromBoolArray(activeFieldsBool));
+      const expectedRoot = new Uint8Array(createHash("sha256").update(fieldsRoot).update(activeFieldsRoot).digest());
+
+      expect(type.hashTreeRoot(value)).toEqual(expectedRoot);
+      expect(type.hashTreeRoot(value)).toEqual(expectedRoot);
+      expect(type.activeFields.toBoolArray()).toEqual(activeFieldsBool);
+      expect(type.toViewDU(value).hashTreeRoot()).toEqual(expectedRoot);
+      expect(type.deserializeToViewDU(type.serialize(value)).hashTreeRoot()).toEqual(expectedRoot);
     });
   }
 });
