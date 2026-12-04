@@ -54,6 +54,8 @@ runTypeTestInvalid({
   values: [
     {id: "Number over Number.MAX_SAFE_INTEGER", json: String(Number.MAX_SAFE_INTEGER * 2)},
     {id: "BigInt over Number.MAX_SAFE_INTEGER", json: BigInt(Number.MAX_SAFE_INTEGER * 2)},
+    {id: "Number over Number.MAX_SAFE_INTEGER - number", json: 2 ** 53},
+    {id: "Infinity", json: Infinity},
     {id: "Serialized 2^53", serialized: "0x0000000000002000", error: serializedOverMaxSafeInteger},
     {id: "Serialized 2^64-2", serialized: "0xfeffffffffffffff", error: serializedOverMaxSafeInteger},
     {id: "Serialized 2^64-1", serialized: "0xffffffffffffffff", error: serializedOverMaxSafeInteger},
@@ -64,6 +66,7 @@ runTypeTestInvalid({
 runTypeTestInvalid({
   type: new UintNumberType(8, {clipInfinity: true}),
   values: [
+    {id: "Number over Number.MAX_SAFE_INTEGER - number", json: 2 ** 53},
     {id: "Serialized 2^53", serialized: "0x0000000000002000", error: serializedOverMaxSafeInteger},
     {id: "Serialized 2^64-2", serialized: "0xfeffffffffffffff", error: serializedOverMaxSafeInteger},
   ],

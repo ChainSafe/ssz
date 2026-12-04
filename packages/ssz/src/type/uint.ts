@@ -410,7 +410,7 @@ export class UintBigintType extends BasicType<bigint> {
     else throw Error(`JSON invalid type ${typeof json} expected bigint`);
 
     if (value < BigInt(0) || value > this.maxValue) {
-      throw Error(`JSON invalid ${this.typeName} value ${value}`);
+      throw Error(`JSON invalid ${this.typeName} value out of range`);
     }
     return value;
   }
