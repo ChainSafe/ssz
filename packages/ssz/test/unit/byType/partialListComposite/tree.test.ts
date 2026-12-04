@@ -142,4 +142,15 @@ describe("PartialListCompositeType ViewDU", () => {
       });
     }
   });
+
+  it("clone() does not include an uncommitted push", () => {
+    const snapshotCount = 4;
+    const partialList = partialListType.toPartialViewDU(fullList.toSnapshot(snapshotCount));
+    partialList.push(fullList.get(snapshotCount));
+
+    const cloned = partialList.clone();
+    expect(cloned.length).to.equal(snapshotCount);
+    expect(cloned.toValue()).to.deep.equal(new Array(snapshotCount));
+    expect(cloned.hashTreeRoot()).to.deep.equal(fullList.sliceTo(snapshotCount - 1).hashTreeRoot());
+  });
 });

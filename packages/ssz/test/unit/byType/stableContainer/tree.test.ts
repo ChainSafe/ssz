@@ -121,6 +121,53 @@ describe(`${stableContainerUint64.typeName} drop caches`, () => {
   });
 });
 
+describe("StableContainer clone with optional fields", () => {
+  const type = new StableContainerType({a: uint64NumType, o: new OptionalType(uint64NumType)}, 8);
+  const value = {a: 1, o: null};
+
+  it("clone and original drop an uncommitted optional field change", () => {
+    const view = type.toViewDU(value);
+    view.o = 5;
+
+    const cloned = view.clone();
+    expect(cloned.o).toBeNull();
+    expect(type.toJson(cloned.toValue())).toEqual(type.toJson(value));
+    expect(toHexString(cloned.serialize())).toBe(toHexString(type.serialize(value)));
+    expect(toHexString(cloned.hashTreeRoot())).toBe(toHexString(type.hashTreeRoot(value)));
+
+    expect(view.o).toBeNull();
+    expect(toHexString(view.serialize())).toBe(toHexString(type.serialize(value)));
+    expect(toHexString(view.hashTreeRoot())).toBe(toHexString(type.hashTreeRoot(value)));
+  });
+
+  it("clone drops an uncommitted optional field holding a non-TreeViewDU value", () => {
+    const unionType = new StableContainerType(
+      {a: uint64NumType, u: new OptionalType(new UnionType([new NoneType(), uint64NumType]))},
+      8
+    );
+    const unionValue = {a: 1, u: null};
+    const view = unionType.toViewDU(unionValue);
+    view.u = {selector: 1, value: 7};
+
+    const cloned = view.clone();
+    expect(cloned.u).toBeNull();
+    expect(unionType.toJson(cloned.toValue())).toEqual(unionType.toJson(unionValue));
+    expect(toHexString(cloned.serialize())).toBe(toHexString(unionType.serialize(unionValue)));
+    expect(toHexString(cloned.hashTreeRoot())).toBe(toHexString(unionType.hashTreeRoot(unionValue)));
+  });
+
+  it("changes to the original after clone do not affect the clone", () => {
+    const view = type.toViewDU(value);
+    const cloned = view.clone();
+    view.o = 5;
+
+    expect(cloned.o).toBeNull();
+    expect(toHexString(cloned.serialize())).toBe(toHexString(type.serialize(value)));
+    expect(toHexString(cloned.hashTreeRoot())).toBe(toHexString(type.hashTreeRoot(value)));
+    expect(toHexString(view.hashTreeRoot())).toBe(toHexString(type.hashTreeRoot({a: 1, o: 5})));
+  });
+});
+
 // Test only ContainerType if
 // - Some fields are mutable
 

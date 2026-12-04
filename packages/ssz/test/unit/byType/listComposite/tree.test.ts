@@ -177,6 +177,22 @@ describe("ListCompositeType drop caches", () => {
     const bytesAfter = toHexString(view.serialize());
     expect(bytesAfter).to.equal(bytesBefore, "view retained changes");
   });
+
+  it("clone does not include uncommitted changes of a cached element view or a push", () => {
+    const view = listOfContainersType.toViewDU([{a: 1, b: 2}]);
+    view.get(0).a = 10;
+    view.commit();
+    view.get(0).a = 20;
+    view.push(containerUintsType.toViewDU({a: 3, b: 4}));
+
+    const cloned = view.clone();
+    const expected = [{a: 10, b: 2}];
+    expect(cloned.length).toBe(1);
+    expect(cloned.get(0).a).toBe(10);
+    expect(cloned.toValue()).toEqual(expected);
+    expect(toHexString(cloned.serialize())).toBe(toHexString(listOfContainersType.serialize(expected)));
+    expect(toHexString(cloned.hashTreeRoot())).toBe(toHexString(listOfContainersType.hashTreeRoot(expected)));
+  });
 });
 
 describe("ListCompositeType.sliceTo", () => {

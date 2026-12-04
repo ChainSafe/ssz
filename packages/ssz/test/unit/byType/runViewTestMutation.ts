@@ -103,9 +103,16 @@ const runViewTestMutationFn = function runViewTestMutation<CT extends CompositeT
               const tvBefore2 = type.toViewDU(valueBefore) as TreeViewDU<CT>;
               const tvAfter2 = (fn(tvBefore2 as CompositeViewDU<CT>) ?? tvBefore2) as CompositeViewDU<CT>;
               // Drop changes
-              (tvAfter2 as TreeViewDU<CT>).clone();
+              const tvCloned = (tvAfter2 as TreeViewDU<CT>).clone();
               // Assert same value as before
               assertValidView(tvAfter2 as TreeViewDU<CT>, valueBefore, "dropped mutation", batchHash);
+              if (treeViewToStruct) {
+                expect(type.toJson(treeViewToStruct(tvCloned as CompositeViewDU<CT>))).to.deep.equal(
+                  type.toJson(valueBefore),
+                  "Wrong value of clone with dropped mutation"
+                );
+              }
+              assertValidView(tvCloned, valueBefore, "clone with dropped mutation", batchHash);
             }
           });
         }
