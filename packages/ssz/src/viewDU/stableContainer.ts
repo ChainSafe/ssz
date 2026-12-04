@@ -165,7 +165,7 @@ export function getContainerTreeViewDUClass<Fields extends Record<string, Type<u
 
           // Create new node if current leafNode is not dirty
           let nodeChanged: LeafNode;
-          if (this.nodesChanged.has(index)) {
+          if (this.nodesChanged.has(index) && this.nodes[index] !== zeroNode(0)) {
             // TODO: This assumes that node has already been populated
             nodeChanged = this.nodes[index] as LeafNode;
           } else {
@@ -225,6 +225,7 @@ export function getContainerTreeViewDUClass<Fields extends Record<string, Type<u
           if (optional && view == null) {
             this.nodes[index] = zeroNode(0);
             this.nodesChanged.add(index);
+            this.viewsChanged.delete(index);
             this.activeFields.set(index, false);
             return;
           }
@@ -234,6 +235,7 @@ export function getContainerTreeViewDUClass<Fields extends Record<string, Type<u
           // - Not necessary to persist cache
           // Just keeping a reference to the view in this.viewsChanged ensures consistency
           this.viewsChanged.set(index, view);
+          this.nodesChanged.delete(index);
           this.activeFields.set(index, true);
         },
       });

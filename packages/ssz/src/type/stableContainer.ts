@@ -822,7 +822,7 @@ export function setActiveField(rootNode: Node, bitLen: number, fieldIndex: numbe
   // fast path for depth 1, the bitvector fits in one chunk
   if (bitLen <= 256) {
     const activeFieldsBuf = rootNode.right.root;
-    activeFieldsBuf[byteIx] |= (value ? 1 : 0) << bitIx;
+    setBit(activeFieldsBuf, byteIx, bitIx, value);
 
     const activeFieldGindex = BigInt(3);
     return setNode(rootNode, activeFieldGindex, LeafNode.fromRoot(activeFieldsBuf));
@@ -834,11 +834,19 @@ export function setActiveField(rootNode: Node, bitLen: number, fieldIndex: numbe
   const activeFieldsNode = rootNode.right;
   const newActiveFieldsNode = setNodeWithFn(activeFieldsNode, BigInt(2 * depth + chunkIx), (node) => {
     const chunkBuf = node.root;
-    chunkBuf[byteIx] |= (value ? 1 : 0) << bitIx;
+    setBit(chunkBuf, byteIx, bitIx, value);
     return LeafNode.fromRoot(chunkBuf);
   });
 
   return new BranchNode(rootNode.left, newActiveFieldsNode);
+}
+
+function setBit(buf: Uint8Array, byteIx: number, bitIx: number, value: boolean): void {
+  if (value) {
+    buf[byteIx] |= 1 << bitIx;
+  } else {
+    buf[byteIx] &= ~(1 << bitIx);
+  }
 }
 
 // This is a global buffer to avoid creating a new one for each call to getBlocksBytes

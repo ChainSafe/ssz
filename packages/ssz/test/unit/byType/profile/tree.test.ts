@@ -1,4 +1,4 @@
-import {Tree} from "@chainsafe/persistent-merkle-tree";
+import {Tree, zeroNode} from "@chainsafe/persistent-merkle-tree";
 import {describe, expect, it} from "vitest";
 import {
   BitArray,
@@ -739,5 +739,50 @@ describe("Profile type merkleization vs StableContainer", () => {
     const stableViewDU = stableType.toViewDU({...value, a: null, d: null});
     const profileViewDU = profileType.toViewDU(value);
     expect(stableViewDU.hashTreeRoot()).toEqual(profileViewDU.hashTreeRoot());
+  });
+});
+
+describe("Profile optional fields", () => {
+  const listType = new ListBasicType(uint64NumType, 8);
+  const type = new ProfileType(
+    {a: new OptionalType(uint64NumType), list: new OptionalType(listType), b: uint64NumType},
+    BitArray.fromBoolArray([true, false, true, true])
+  );
+
+  it("ViewDU set optional basic field to null then to a value", () => {
+    const viewDU = type.toViewDU({a: 1, list: [1, 2], b: 2});
+    viewDU.a = null;
+    viewDU.a = 5;
+    viewDU.commit();
+    expect(zeroNode(0).root).toEqual(new Uint8Array(32));
+    expect(viewDU.a).toBe(5);
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 5, list: [1, 2], b: 2}));
+  });
+
+  it("ViewDU get optional composite field then set it to null", () => {
+    const viewDU = type.toViewDU({a: 1, list: [1, 2], b: 2});
+    expect(viewDU.list?.length).toBe(2);
+    viewDU.list = null;
+    expect(viewDU.list).toBeNull();
+    viewDU.commit();
+    expect(viewDU.list).toBeNull();
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, list: null, b: 2}));
+  });
+
+  it("ViewDU set optional composite field to null then to a view", () => {
+    const viewDU = type.toViewDU({a: 1, list: [1, 2], b: 2});
+    viewDU.list = null;
+    viewDU.list = listType.toViewDU([3]);
+    viewDU.commit();
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, list: [3], b: 2}));
+  });
+
+  it("TreeView set optional fields to null", () => {
+    const view = type.toView({a: 1, list: [1, 2], b: 2});
+    view.a = null;
+    view.list = null;
+    expect(view.a).toBeNull();
+    expect(view.list).toBeNull();
+    expect(view.hashTreeRoot()).toEqual(type.hashTreeRoot({a: null, list: null, b: 2}));
   });
 });

@@ -1,4 +1,4 @@
-import {Tree, getNodesAtDepth, zeroHash} from "@chainsafe/persistent-merkle-tree";
+import {Tree, getNodesAtDepth, zeroHash, zeroNode} from "@chainsafe/persistent-merkle-tree";
 import {describe, expect, it} from "vitest";
 import {
   BitArray,
@@ -719,5 +719,55 @@ describe("StableContainer backward compatibility", () => {
     const viewDU = Type2.getViewDU(node);
     // hashTreeRoot is the same
     expect(viewDU.hashTreeRoot()).to.deep.equal(viewDU2.hashTreeRoot());
+  });
+});
+
+describe("StableContainer optional fields", () => {
+  const listType = new ListBasicType(uint64NumType, 8);
+  const type = new StableContainerType(
+    {a: new OptionalType(uint64NumType), b: uint64NumType, list: new OptionalType(listType)},
+    8
+  );
+
+  it("ViewDU set optional basic field to null then to a value", () => {
+    const viewDU = type.toViewDU({a: 1, b: 2, list: null});
+    viewDU.a = null;
+    viewDU.a = 5;
+    viewDU.commit();
+    expect(zeroNode(0).root).toEqual(new Uint8Array(32));
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 5, b: 2, list: null}));
+  });
+
+  it("ViewDU get optional composite field then set it to null", () => {
+    const viewDU = type.toViewDU({a: 1, b: 2, list: [1, 2]});
+    expect(viewDU.list?.length).toBe(2);
+    viewDU.list = null;
+    viewDU.commit();
+    expect(viewDU.list).toBeNull();
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, b: 2, list: null}));
+  });
+
+  it("ViewDU set optional composite field to null then to a view", () => {
+    const viewDU = type.toViewDU({a: 1, b: 2, list: [1, 2]});
+    viewDU.list = null;
+    viewDU.list = listType.toViewDU([3]);
+    viewDU.commit();
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, b: 2, list: [3]}));
+  });
+
+  it("TreeView set optional fields to null", () => {
+    const view = type.toView({a: 1, b: 2, list: [1, 2]});
+    view.a = null;
+    view.list = null;
+    expect(view.a).toBeNull();
+    expect(view.list).toBeNull();
+    expect(view.hashTreeRoot()).toEqual(type.hashTreeRoot({a: null, b: 2, list: null}));
+  });
+
+  it("TreeView set optional fields from null", () => {
+    const view = type.toView({a: null, b: 2, list: null});
+    view.a = 1;
+    view.list = listType.toView([3]);
+    expect(view.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, b: 2, list: [3]}));
   });
 });

@@ -146,6 +146,7 @@ export function getProfileTreeViewClass<Fields extends Record<string, Type<unkno
         set: function (this: CustomProfileTreeView, value: unknown) {
           if (optional && value == null) {
             this.tree.setNodeAtDepth(this.type.depth, chunkIndex, zeroNode(0));
+            return;
           }
 
           const node = fieldType.commitView(value);
