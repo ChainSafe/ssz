@@ -129,10 +129,9 @@ export function tree_serializeToBytesArrayBasic<ElementType extends BasicType<un
   return offset + size;
 }
 
-// List of basic elements will pack them in merkelized form
 /**
- * Packed chunks store element bytes as they are, so element types that reject some byte values must be checked
- * before the bytes become leaves. Of the basic types only boolean has such values.
+ * Boolean is the only basic type with byte values that are invalid SSZ. Packed chunks store element bytes as they
+ * are, so these must be rejected before the bytes become leaves.
  */
 export function assertValidPackedElements<ElementType extends BasicType<unknown>>(
   elementType: ElementType,
@@ -149,6 +148,7 @@ export function assertValidPackedElements<ElementType extends BasicType<unknown>
   }
 }
 
+// List of basic elements will pack them in merkelized form
 export function tree_deserializeFromBytesArrayBasic<ElementType extends BasicType<unknown>>(
   elementType: ElementType,
   chunkDepth: number,

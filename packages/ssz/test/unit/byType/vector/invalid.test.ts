@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {BooleanType, VectorBasicType, VectorCompositeType} from "../../../../src/index.ts";
+import {BooleanType, ContainerType, VectorBasicType, VectorCompositeType} from "../../../../src/index.ts";
 import {byteType, uint16NumType} from "../../../utils/primitiveTypes.ts";
 import {runTypeTestInvalid} from "../runTypeTestInvalid.ts";
 
@@ -22,6 +22,11 @@ runTypeTestInvalid({
     {id: "Boolean over 1", serialized: "00010201", error: "Boolean: invalid value"},
     {id: "Boolean max byte", serialized: "ff000000", error: "Boolean: invalid value"},
   ],
+});
+
+runTypeTestInvalid({
+  type: new ContainerType({a: byteType, b: new VectorBasicType(new BooleanType(), 2)}),
+  values: [{id: "Boolean over 1 at nonzero offset", serialized: "000002", error: "Boolean: invalid value"}],
 });
 
 describe("VectorType constructor errors", () => {
