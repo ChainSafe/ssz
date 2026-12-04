@@ -1,4 +1,5 @@
-import {Tree} from "@chainsafe/persistent-merkle-tree";
+import {createHash} from "node:crypto";
+import {Tree, zeroNode} from "@chainsafe/persistent-merkle-tree";
 import {describe, expect, it} from "vitest";
 import {
   BitArray,
@@ -21,7 +22,7 @@ import {
   VectorCompositeType,
   toHexString,
 } from "../../../../src/index.ts";
-import {uint64NumInfType, uint64NumType} from "../../../utils/primitiveTypes.ts";
+import {byteType, uint64NumInfType, uint64NumType} from "../../../utils/primitiveTypes.ts";
 import {runViewTestMutation} from "../runViewTestMutation.ts";
 
 // Test both ContainerType, ContainerNodeStructType only if
@@ -739,5 +740,187 @@ describe("Profile type merkleization vs StableContainer", () => {
     const stableViewDU = stableType.toViewDU({...value, a: null, d: null});
     const profileViewDU = profileType.toViewDU(value);
     expect(stableViewDU.hashTreeRoot()).toEqual(profileViewDU.hashTreeRoot());
+  });
+});
+
+describe("Profile optional fields", () => {
+  const listType = new ListBasicType(uint64NumType, 8);
+  const type = new ProfileType(
+    {a: new OptionalType(uint64NumType), list: new OptionalType(listType), b: uint64NumType},
+    BitArray.fromBoolArray([true, false, true, true])
+  );
+
+  it("ViewDU set optional basic field to null then to a value", () => {
+    const viewDU = type.toViewDU({a: 1, list: [1, 2], b: 2});
+    viewDU.a = null;
+    viewDU.a = 5;
+    viewDU.commit();
+    expect(zeroNode(0).root).toEqual(new Uint8Array(32));
+    expect(viewDU.a).toBe(5);
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 5, list: [1, 2], b: 2}));
+  });
+
+  it("ViewDU get optional composite field then set it to null", () => {
+    const viewDU = type.toViewDU({a: 1, list: [1, 2], b: 2});
+    expect(viewDU.list?.length).toBe(2);
+    viewDU.list = null;
+    expect(viewDU.list).toBeNull();
+    viewDU.commit();
+    expect(viewDU.list).toBeNull();
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, list: null, b: 2}));
+  });
+
+  it("ViewDU set optional composite field to null then to a view", () => {
+    const viewDU = type.toViewDU({a: 1, list: [1, 2], b: 2});
+    viewDU.list = null;
+    viewDU.list = listType.toViewDU([3]);
+    viewDU.commit();
+    expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot({a: 1, list: [3], b: 2}));
+  });
+
+  it("TreeView set optional fields to null", () => {
+    const view = type.toView({a: 1, list: [1, 2], b: 2});
+    view.a = null;
+    view.list = null;
+    expect(view.a).toBeNull();
+    expect(view.list).toBeNull();
+    expect(view.hashTreeRoot()).toEqual(type.hashTreeRoot({a: null, list: null, b: 2}));
+  });
+});
+
+describe("Profile batchHashTreeRoot after hashTreeRoot", () => {
+  const childType = new ProfileType(
+    {a: new OptionalType(uint64NumType), b: uint64NumType},
+    BitArray.fromBoolArray([true, true, false, false])
+  );
+
+  it("modify child of a Container", () => {
+    const parentType = new ContainerType({x: uint64NumType, child: childType});
+    const viewDU = parentType.toViewDU({x: 1, child: {a: 1, b: 2}});
+    viewDU.hashTreeRoot();
+    viewDU.child.b = 9;
+    expect(viewDU.batchHashTreeRoot()).toEqual(parentType.hashTreeRoot({x: 1, child: {a: 1, b: 9}}));
+  });
+});
+
+describe("Profile deserialize absent optional fields", () => {
+  const type = new ProfileType(
+    {a: new OptionalType(uint64NumType), list: new OptionalType(new ListBasicType(uint64NumType, 8)), b: uint64NumType},
+    BitArray.fromBoolArray([true, false, true, true])
+  );
+
+  const values: Record<string, ValueOf<typeof type>> = {
+    "fixed-size field absent": {a: null, list: [1, 2], b: 7},
+    "variable-size field absent": {a: 1, list: null, b: 7},
+    "all optional fields absent": {a: null, list: null, b: 7},
+  };
+
+  for (const [id, value] of Object.entries(values)) {
+    it(id, () => {
+      const serialized = type.serialize(value);
+      expect(type.deserialize(serialized)).toEqual(value);
+      const viewDU = type.deserializeToViewDU(serialized);
+      expect(viewDU.toValue()).toEqual(value);
+      expect(viewDU.hashTreeRoot()).toEqual(type.hashTreeRoot(value));
+    });
+  }
+});
+
+describe("Profile with more than 256 active fields bits", () => {
+  for (const bitLen of [300, 512]) {
+    it(`hashTreeRoot with ${bitLen} bits`, () => {
+      const activeFieldsBool = Array.from({length: bitLen}, (_, i) => i === 0 || i === 259);
+      const type = new ProfileType({a: byteType, b: byteType}, BitArray.fromBoolArray(activeFieldsBool));
+      const value = {a: 1, b: 2};
+
+      const fieldRoots = Array.from({length: bitLen}, () => new Uint8Array(32));
+      fieldRoots[0][0] = 1;
+      fieldRoots[259][0] = 2;
+      const fieldsRoot = new VectorCompositeType(new ByteVectorType(32), bitLen).hashTreeRoot(fieldRoots);
+      const activeFieldsRoot = new BitVectorType(bitLen).hashTreeRoot(BitArray.fromBoolArray(activeFieldsBool));
+      const expectedRoot = new Uint8Array(createHash("sha256").update(fieldsRoot).update(activeFieldsRoot).digest());
+
+      expect(type.hashTreeRoot(value)).toEqual(expectedRoot);
+      expect(type.hashTreeRoot(value)).toEqual(expectedRoot);
+      expect(type.activeFields.toBoolArray()).toEqual(activeFieldsBool);
+      expect(type.toViewDU(value).hashTreeRoot()).toEqual(expectedRoot);
+      expect(type.deserializeToViewDU(type.serialize(value)).hashTreeRoot()).toEqual(expectedRoot);
+    });
+  }
+});
+
+describe("Profile with absent optional fields merkleizes as its base StableContainer", () => {
+  const optionalUint64 = new OptionalType(uint64NumType);
+  const stableType = new StableContainerType(
+    {a: optionalUint64, b: uint64NumType, c: new OptionalType(new ListBasicType(uint64NumType, 10)), d: optionalUint64},
+    8
+  );
+  const profileType = new ProfileType(
+    {a: optionalUint64, b: uint64NumType, d: optionalUint64},
+    BitArray.fromBoolArray([true, true, false, true, false, false, false, false])
+  );
+  type ProfileValue = ValueOf<typeof profileType>;
+
+  const values: ProfileValue[] = [
+    {a: null, b: 1, d: null},
+    {a: 5, b: 1, d: null},
+    {a: null, b: 1, d: 7},
+    {a: 5, b: 1, d: 7},
+  ];
+  const expectedRoot = (value: ProfileValue): string => toHexString(stableType.hashTreeRoot({...value, c: null}));
+
+  for (const value of values) {
+    const id = JSON.stringify(value);
+
+    it(`${id} value, tree, ViewDU and View roots`, () => {
+      const expected = expectedRoot(value);
+      expect(toHexString(profileType.hashTreeRoot(value))).toBe(expected);
+      expect(toHexString(profileType.toViewDU(value).hashTreeRoot())).toBe(expected);
+      expect(toHexString(profileType.toViewDU(value).batchHashTreeRoot())).toBe(expected);
+      expect(toHexString(profileType.toView(value).hashTreeRoot())).toBe(expected);
+      const bytes = profileType.serialize(value);
+      expect(toHexString(profileType.hashTreeRoot(profileType.deserialize(bytes)))).toBe(expected);
+      expect(toHexString(profileType.deserializeToViewDU(bytes).hashTreeRoot())).toBe(expected);
+    });
+  }
+
+  it("ViewDU setters update the root", () => {
+    const viewDU = profileType.toViewDU({a: 5, b: 1, d: 7});
+    viewDU.a = null;
+    expect(toHexString(viewDU.hashTreeRoot())).toBe(expectedRoot({a: null, b: 1, d: 7}));
+    viewDU.d = null;
+    expect(toHexString(viewDU.batchHashTreeRoot())).toBe(expectedRoot({a: null, b: 1, d: null}));
+    viewDU.a = 5;
+    expect(toHexString(viewDU.hashTreeRoot())).toBe(expectedRoot({a: 5, b: 1, d: null}));
+    expect(toHexString(profileType.deserializeToViewDU(viewDU.serialize()).hashTreeRoot())).toBe(
+      expectedRoot({a: 5, b: 1, d: null})
+    );
+  });
+
+  it("View setters update the root", () => {
+    const view = profileType.toView({a: 5, b: 1, d: 7});
+    view.a = null;
+    expect(toHexString(view.hashTreeRoot())).toBe(expectedRoot({a: null, b: 1, d: 7}));
+    view.a = 5;
+    view.d = null;
+    expect(toHexString(view.hashTreeRoot())).toBe(expectedRoot({a: 5, b: 1, d: null}));
+  });
+});
+
+describe("Profile ViewDU optional field toggle with more than 256 active fields bits", () => {
+  const activeFieldsBool = Array.from({length: 300}, (_, i) => i === 0 || i === 259);
+  const type = new ProfileType({a: byteType, b: new OptionalType(byteType)}, BitArray.fromBoolArray(activeFieldsBool));
+
+  it("batchHashTreeRoot matches hashTreeRoot of the value", () => {
+    const viewDU = type.toViewDU({a: 1, b: 2});
+    viewDU.batchHashTreeRoot();
+
+    viewDU.b = null;
+    expect(toHexString(viewDU.batchHashTreeRoot())).toBe(toHexString(type.hashTreeRoot({a: 1, b: null})));
+    viewDU.b = 3;
+    expect(toHexString(viewDU.batchHashTreeRoot())).toBe(toHexString(type.hashTreeRoot({a: 1, b: 3})));
+    expect(toHexString(type.deserializeToViewDU(viewDU.serialize()).hashTreeRoot())).toBe(
+      toHexString(type.hashTreeRoot({a: 1, b: 3}))
+    );
   });
 });
