@@ -7,6 +7,8 @@ import {
   executeHashComputations,
   getNodesAtDepth,
   subtreeFillToContents,
+  subtreeFillToDepth,
+  subtreeFillToLength,
   zeroNode,
 } from "../../src/index.ts";
 
@@ -147,4 +149,29 @@ describe("subtreeFillToContents with hcByLevel", () => {
     // node.root is computed in batch, root0.root is computed in a single call
     expect(node.root).toEqual(root0.root);
   });
+});
+
+describe("subtreeFillToLength", () => {
+  const bottom = LeafNode.fromRoot(Buffer.alloc(32, 0xaa));
+
+  for (let depth = 30; depth <= 40; depth++) {
+    for (const length of [1, 2, 3]) {
+      it(`depth ${depth} length ${length}`, () => {
+        const expected = subtreeFillToContents(new Array<Node>(length).fill(bottom), depth);
+        expect(subtreeFillToLength(bottom, depth, length).root).toEqual(expected.root);
+      });
+    }
+
+    it(`depth ${depth} length 2 ** ${depth - 1} + 1`, () => {
+      const expected = new BranchNode(
+        subtreeFillToDepth(bottom, depth - 1),
+        subtreeFillToContents([bottom], depth - 1)
+      );
+      expect(subtreeFillToLength(bottom, depth, 2 ** (depth - 1) + 1).root).toEqual(expected.root);
+    });
+
+    it(`depth ${depth} length 2 ** ${depth}`, () => {
+      expect(subtreeFillToLength(bottom, depth, 2 ** depth).root).toEqual(subtreeFillToDepth(bottom, depth).root);
+    });
+  }
 });

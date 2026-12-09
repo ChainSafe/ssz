@@ -309,7 +309,7 @@ export class LeafNode extends Node {
       const hEnd = hIndex + Math.ceil(uintBytes / 4);
       for (let i = hIndex; i < hEnd; i++) {
         bitwiseOrNodeH(this, i, value & 0xffffffff);
-        value >>= 32;
+        value = Math.floor(value / TWO_POWER_32);
       }
     }
   }
