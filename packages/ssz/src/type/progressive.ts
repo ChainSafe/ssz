@@ -8,6 +8,7 @@ import {
   merkleizeBlocksBytes,
   subtreeFillToContents,
   toGindex,
+  treeZeroAfterIndex,
   zeroNode,
 } from "@chainsafe/persistent-merkle-tree";
 
@@ -133,6 +134,47 @@ export function progressiveSubtreeFillToContents(nodes: Node[]): Node {
     const subtreeDepth = progressiveSubtreeDepth(subtreeIndex);
     subtreeRoots.push(subtreeFillToContents(nodes.slice(nodeOffset, nodeOffset + subtreeNodeCount), subtreeDepth));
     nodeOffset += subtreeNodeCount;
+    subtreeLength *= SCALING_FACTOR;
+  }
+
+  let root = zeroNode(0);
+  for (let i = subtreeRoots.length - 1; i >= 0; i--) {
+    root = new BranchNode(subtreeRoots[i], root);
+  }
+  return root;
+}
+
+/**
+ * Return a progressive tree that keeps only the first `chunkCount` chunks of `rootNode`.
+ * The subtrees before the one holding the last kept chunk are reused as is, so only
+ * O(log n) new nodes are created.
+ */
+export function progressiveTreeTruncate(rootNode: Node, chunkCount: number): Node {
+  if (chunkCount <= 0) {
+    return zeroNode(0);
+  }
+
+  const subtreeRoots: Node[] = [];
+  let node = rootNode;
+  let subtreeStart = 0;
+  let subtreeLength = BASE_CHUNK_COUNT;
+
+  for (let subtreeIndex = 0; ; subtreeIndex++) {
+    if (node.isLeaf()) {
+      throw Error("Invalid progressive tree: missing subtree branch");
+    }
+
+    if (chunkCount <= subtreeStart + subtreeLength) {
+      const subtreeDepth = progressiveSubtreeDepth(subtreeIndex);
+      subtreeRoots.push(
+        subtreeDepth === 0 ? node.left : treeZeroAfterIndex(node.left, subtreeDepth, chunkCount - 1 - subtreeStart)
+      );
+      break;
+    }
+
+    subtreeRoots.push(node.left);
+    node = node.right;
+    subtreeStart += subtreeLength;
     subtreeLength *= SCALING_FACTOR;
   }
 

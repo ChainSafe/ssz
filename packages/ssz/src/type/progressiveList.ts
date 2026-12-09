@@ -51,6 +51,7 @@ import {
   progressiveChunkGindex,
   progressiveSubtreeDepth,
   progressiveSubtreeFillToContents,
+  progressiveTreeTruncate,
 } from "./progressive.ts";
 
 export interface ProgressiveListOpts {
@@ -756,13 +757,13 @@ export class ProgressiveListBasicTreeViewDU<ElementType extends BasicType<unknow
       this.type.elementType.tree_setToPackedNode(nodeChanged, i, prevValue);
     }
 
-    const chunkCount = Math.ceil((index + 1) / this.type.itemsPerChunk);
-    const nodes = getNodesAtProgressiveDepth(chunksNode, chunkCount);
-    nodes[chunkIndex] = nodeChanged;
-    const newChunksNode = progressiveSubtreeFillToContents(nodes);
-
+    const newChunksNode = progressiveTreeTruncate(chunksNode, chunkIndex + 1);
     const newLength = index + 1;
-    const newRootNode = this.type.tree_setChunksNode(this._rootNode, newChunksNode, newLength);
+    const newRootNode = setNode(
+      this.type.tree_setChunksNode(this._rootNode, newChunksNode, newLength),
+      chunkGindexFromListRoot(chunkIndex),
+      nodeChanged
+    );
     return this.type.getViewDU(newRootNode) as this;
   }
 
@@ -1050,9 +1051,7 @@ export class ProgressiveListCompositeTreeViewDU<
     }
 
     const newLength = Math.max(index + 1, 0);
-    const chunksNode = this.type.tree_getChunksNode(rootNode);
-    const nodes = getNodesAtProgressiveDepth(chunksNode, newLength);
-    const newChunksNode = progressiveSubtreeFillToContents(nodes);
+    const newChunksNode = progressiveTreeTruncate(this.type.tree_getChunksNode(rootNode), newLength);
     const newRootNode = this.type.tree_setChunksNode(rootNode, newChunksNode, newLength);
 
     return this.rootNodeToViewDU(newRootNode);
