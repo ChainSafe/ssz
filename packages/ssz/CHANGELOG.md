@@ -16,6 +16,13 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
     * @chainsafe/as-sha256 bumped from 1.1.0 to 1.2.0
     * @chainsafe/persistent-merkle-tree bumped from 1.1.0 to 1.2.0
 
+## [1.9.4](https://github.com/ChainSafe/ssz/compare/ssz-v1.9.3...ssz-v1.9.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* truncate progressive lists in sliceTo without rebuilding the tree ([#597](https://github.com/ChainSafe/ssz/issues/597)) ([bd1305b](https://github.com/ChainSafe/ssz/commit/bd1305bf5e154ea445775cc09cfd977e5dc87267))
+
 ## [1.9.3](https://github.com/ChainSafe/ssz/compare/ssz-v1.9.2...ssz-v1.9.3) (2026-12-04)
 
 
