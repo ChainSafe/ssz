@@ -1,6 +1,7 @@
 import {
   BranchNode,
   Gindex,
+  HashComputationLevel,
   Node,
   Tree,
   concatGindices,
@@ -38,7 +39,7 @@ import {
 import {Type, ValueOf} from "./abstract.ts";
 import {ByteViews, CompositeType, CompositeTypeAny} from "./composite.ts";
 import {NonOptionalFields, isOptionalType, toNonOptionalType} from "./optional.ts";
-import {mixInActiveFields, setActiveFields} from "./stableContainer.ts";
+import {getActiveFields, mixInActiveFields, setActiveField, setActiveFields} from "./stableContainer.ts";
 
 type BytesRange = {start: number; end: number};
 
@@ -201,8 +202,12 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     return view.node;
   }
 
-  commitViewDU(view: ContainerTreeViewDUType<Fields>): Node {
-    view.commit();
+  commitViewDU(
+    view: ContainerTreeViewDUType<Fields>,
+    hcOffset = 0,
+    hcByLevel: HashComputationLevel[] | null = null
+  ): Node {
+    view.commit(hcOffset, hcByLevel);
     return view.node;
   }
 
@@ -273,13 +278,13 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     start += optionalFieldsLen;
 
     let optionalIndex = 0;
-    for (let i = 0; i < this.fieldsEntries.length; i++) {
+    for (let i = 0, rangesIx = 0; i < this.fieldsEntries.length; i++) {
       const {fieldName, fieldType, optional} = this.fieldsEntries[i];
       if (optional && !optionalFields.get(optionalIndex++)) {
         value[fieldName] = null;
         continue;
       }
-      const fieldRange = fieldRanges[i];
+      const fieldRange = fieldRanges[rangesIx++];
       value[fieldName] = fieldType.value_deserializeFromBytes(
         data,
         start + fieldRange.start,
@@ -360,22 +365,25 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
     const optionalFieldsLen = optionalFields.uint8Array.length;
     start += optionalFieldsLen;
 
+    let activeFields = this.activeFields;
     let optionalIndex = -1;
-    for (let i = 0; i < this.fieldsEntries.length; i++) {
+    for (let i = 0, rangesIx = 0; i < this.fieldsEntries.length; i++) {
       const {fieldType, chunkIndex, optional} = this.fieldsEntries[i];
       if (optional) {
         optionalIndex++;
         if (!optionalFields.get(optionalIndex)) {
+          if (activeFields === this.activeFields) activeFields = this.activeFields.clone();
+          activeFields.set(chunkIndex, false);
           continue;
         }
       }
 
-      const fieldRange = fieldRanges[i];
+      const fieldRange = fieldRanges[rangesIx++];
       nodes[chunkIndex] = fieldType.tree_deserializeFromBytes(data, start + fieldRange.start, start + fieldRange.end);
     }
 
     const root = new BranchNode(subtreeFillToContents(nodes, this.depth - 1), zeroNode(0));
-    return setActiveFields(root, this.activeFields);
+    return setActiveFields(root, activeFields);
   }
 
   // Merkleization
@@ -392,11 +400,37 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
 
     const blocksBytes = this.getBlocksBytes(value);
     merkleizeBlocksBytes(blocksBytes, this.maxChunkCount, this.tempRoot, 0);
-    mixInActiveFields(this.tempRoot, this.activeFields, output, offset);
+    mixInActiveFields(this.tempRoot, this.getValueActiveFields(value), output, offset);
 
     if (this.cachePermanentRootStruct) {
       cacheRoot(value as ValueWithCachedPermanentRoot, output, offset, safeCache);
     }
+  }
+
+  tree_getActiveFields(rootNode: Node): BitArray {
+    return getActiveFields(rootNode, this.activeFields.bitLen);
+  }
+
+  tree_setActiveFields(rootNode: Node, activeFields: BitArray): Node {
+    return setActiveFields(rootNode, activeFields);
+  }
+
+  tree_setActiveField(rootNode: Node, chunkIndex: number, value: boolean): Node {
+    return setActiveField(rootNode, this.activeFields.bitLen, chunkIndex, value);
+  }
+
+  private getValueActiveFields(value: ValueOfFields<Fields>): BitArray {
+    let activeFields = this.activeFields;
+    if (this.optionalFieldsCount === 0) {
+      return activeFields;
+    }
+    for (const {fieldName, chunkIndex, optional} of this.fieldsEntries) {
+      if (optional && value[fieldName] == null) {
+        if (activeFields === this.activeFields) activeFields = this.activeFields.clone();
+        activeFields.set(chunkIndex, false);
+      }
+    }
+    return activeFields;
   }
 
   protected getBlocksBytes(struct: ValueOfFields<Fields>): Uint8Array {
@@ -532,6 +566,11 @@ export class ProfileType<Fields extends Record<string, Type<unknown>>> extends C
       data.uint8Array.subarray(start, start + optionalFieldsByteLen),
       this.optionalFieldsCount
     );
+    for (let i = this.optionalFieldsCount; i < optionalFieldsByteLen * 8; i++) {
+      if (optionalFields.get(i)) {
+        throw Error(`Invalid optional fields: bit ${i} set beyond ${this.optionalFieldsCount} optional fields`);
+      }
+    }
 
     const {variableOffsetsPosition, fixedEnd, fieldRangesFixedLen, isFixedLen} = computeSerdesData(
       optionalFields,

@@ -1,4 +1,12 @@
-import {HashComputationLevel, LeafNode, Node, getNodeAtDepth, zeroNode} from "@chainsafe/persistent-merkle-tree";
+import {
+  HashComputationLevel,
+  LeafNode,
+  Node,
+  getHashComputations,
+  getNodeAtDepth,
+  levelAtIndex,
+  zeroNode,
+} from "@chainsafe/persistent-merkle-tree";
 import {ByteViews, Type} from "../type/abstract.ts";
 import {BasicType, isBasicType} from "../type/basic.ts";
 import {CompositeType, isCompositeType} from "../type/composite.ts";
@@ -65,10 +73,16 @@ class StableContainerTreeViewDU<Fields extends Record<string, Type<unknown>>> ex
   }
 
   commit(hcOffset = 0, hcByLevel: HashComputationLevel[] | null = null): void {
+    const isChanged = this.nodesChanged.size > 0 || this.viewsChanged.size > 0;
     super.commit(hcOffset, hcByLevel);
+    if (!isChanged) {
+      return;
+    }
+
     this._rootNode = this.type.tree_setActiveFields(this._rootNode, this.activeFields);
     if (hcByLevel !== null) {
-      hcByLevel[hcOffset].push(this._rootNode.left, this._rootNode.right, this._rootNode);
+      levelAtIndex(hcByLevel, hcOffset).push(this._rootNode.left, this._rootNode.right, this._rootNode);
+      getHashComputations(this._rootNode.right, hcOffset + 1, hcByLevel);
     }
   }
 
@@ -165,7 +179,7 @@ export function getContainerTreeViewDUClass<Fields extends Record<string, Type<u
 
           // Create new node if current leafNode is not dirty
           let nodeChanged: LeafNode;
-          if (this.nodesChanged.has(index)) {
+          if (this.nodesChanged.has(index) && this.nodes[index] !== zeroNode(0)) {
             // TODO: This assumes that node has already been populated
             nodeChanged = this.nodes[index] as LeafNode;
           } else {
@@ -225,6 +239,7 @@ export function getContainerTreeViewDUClass<Fields extends Record<string, Type<u
           if (optional && view == null) {
             this.nodes[index] = zeroNode(0);
             this.nodesChanged.add(index);
+            this.viewsChanged.delete(index);
             this.activeFields.set(index, false);
             return;
           }
@@ -234,6 +249,7 @@ export function getContainerTreeViewDUClass<Fields extends Record<string, Type<u
           // - Not necessary to persist cache
           // Just keeping a reference to the view in this.viewsChanged ensures consistency
           this.viewsChanged.set(index, view);
+          this.nodesChanged.delete(index);
           this.activeFields.set(index, true);
         },
       });
