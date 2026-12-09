@@ -160,7 +160,7 @@ export class UnionType<Types extends Type<unknown>[]> extends CompositeType<
   tree_serializedSize(node: Node): number {
     const selector = getLengthFromRootNode(node);
     const valueNode = node.left;
-    return 1 + this.types[selector].value_serializedSize(valueNode);
+    return 1 + this.types[selector].tree_serializedSize(valueNode);
   }
 
   tree_serializeToBytes(output: ByteViews, offset: number, node: Node): number {

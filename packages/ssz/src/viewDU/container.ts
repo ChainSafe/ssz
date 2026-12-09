@@ -189,7 +189,7 @@ class ContainerTreeViewDU<Fields extends Record<string, Type<unknown>>> extends 
         // basic types always have fixedSize
         if (isCompositeType(fieldType)) {
           const view = fieldType.getViewDU(node, this.caches[index]) as TreeViewDU<typeof fieldType>;
-          if (view.serializeToBytes !== undefined) {
+          if (view !== null && view.serializeToBytes !== undefined) {
             variableIndex = view.serializeToBytes(output, variableIndex);
           } else {
             // some types don't define ViewDU as TreeViewDU, like the UnionType, in that case view.serializeToBytes = undefined

@@ -50,6 +50,7 @@ export class BitArrayTreeView extends TreeView<CompositeType<BitArray, unknown, 
   /** @see BitArray.mergeOrWith */
   mergeOrWith(bitArray2: BitArray): void {
     this.bitArray.mergeOrWith(bitArray2);
+    this.tree.rootNode = this.type.value_toTree(this.bitArray);
   }
 
   /** @see BitArray.intersectValues */
