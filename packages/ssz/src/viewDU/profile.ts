@@ -162,7 +162,7 @@ export function getProfileTreeViewDUClass<Fields extends Record<string, Type<unk
 
           // Create new node if current leafNode is not dirty
           let nodeChanged: LeafNode;
-          if (this.nodesChanged.has(index)) {
+          if (this.nodesChanged.has(index) && this.nodes[index] !== zeroNode(0)) {
             // TODO: This assumes that node has already been populated
             nodeChanged = this.nodes[index] as LeafNode;
           } else {
@@ -222,6 +222,7 @@ export function getProfileTreeViewDUClass<Fields extends Record<string, Type<unk
           if (optional && view == null) {
             this.nodes[index] = zeroNode(0);
             this.nodesChanged.add(index);
+            this.viewsChanged.delete(index);
             return;
           }
 
@@ -230,6 +231,7 @@ export function getProfileTreeViewDUClass<Fields extends Record<string, Type<unk
           // - Not necessary to persist cache
           // Just keeping a reference to the view in this.viewsChanged ensures consistency
           this.viewsChanged.set(index, view);
+          this.nodesChanged.delete(index);
         },
       });
     }
