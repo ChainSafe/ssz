@@ -9,7 +9,7 @@ import {
 import {ValueOf} from "../type/abstract.ts";
 import {CompositeType, CompositeView, CompositeViewDU} from "../type/composite.ts";
 import {ArrayCompositeType} from "../view/arrayComposite.ts";
-import {TreeViewDU} from "./abstract.ts";
+import {TreeViewDU, hasDirtyViews} from "./abstract.ts";
 
 export type ArrayCompositeTreeViewDUCache = {
   nodes: Node[];
@@ -70,6 +70,10 @@ export class ArrayCompositeTreeViewDU<
       length: this._length,
       nodesPopulated: this.nodesPopulated,
     };
+  }
+
+  isCacheDirty(): boolean {
+    return this.dirtyLength || hasDirtyViews(this.viewsChanged, this.nodes);
   }
 
   /**

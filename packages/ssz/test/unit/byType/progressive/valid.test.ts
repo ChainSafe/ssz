@@ -304,6 +304,21 @@ describe("ProgressiveListCompositeType", () => {
     expect(toHexString(view.sliceFrom(2).hashTreeRoot())).to.equal(toHexString(type.hashTreeRoot(modified.slice(2))));
   });
 
+  it("clone does not include uncommitted changes of a cached element view", () => {
+    const value = Array.from({length: 6}, (_, i) => ({a: i, b: i + 1}));
+    const expected = [...value];
+    expected[1] = {a: 1, b: 99};
+    const view = type.toViewDU(value);
+    view.get(1).b = 99;
+    view.commit();
+    view.get(1).b = 50;
+
+    const cloned = view.clone();
+    expect(cloned.get(1).b).to.equal(99);
+    expect(toHexString(cloned.serialize())).to.equal(toHexString(type.serialize(expected)));
+    expect(toHexString(cloned.hashTreeRoot())).to.equal(toHexString(type.hashTreeRoot(expected)));
+  });
+
   it("rejects TreeViewDU reads over length", () => {
     const value = [
       {a: 1, b: 2},
@@ -468,6 +483,17 @@ describe("ProgressiveContainerType", () => {
     expect(toHexString(view.hashTreeRoot())).to.equal(
       toHexString(type.hashTreeRoot({side: 0x42, color: 7, radius: 0x99}))
     );
+  });
+
+  it("clone does not include uncommitted TreeViewDU changes", () => {
+    const value = {side: 0x42, color: 1, radius: 0x42};
+    const view = type.toViewDU(value);
+    view.color = 7;
+
+    const cloned = view.clone();
+    expect(cloned.color).to.equal(1);
+    expect(toHexString(cloned.serialize())).to.equal(toHexString(type.serialize(value)));
+    expect(toHexString(cloned.hashTreeRoot())).to.equal(toHexString(type.hashTreeRoot(value)));
   });
 
   it("reuses generated view classes", () => {

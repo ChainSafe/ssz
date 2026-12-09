@@ -1,4 +1,9 @@
-import {HashComputationGroup, HashComputationLevel, executeHashComputations} from "@chainsafe/persistent-merkle-tree";
+import {
+  HashComputationGroup,
+  HashComputationLevel,
+  Node,
+  executeHashComputations,
+} from "@chainsafe/persistent-merkle-tree";
 import {ByteViews, CompositeType} from "../type/composite.ts";
 import {TreeView} from "../view/abstract.ts";
 
@@ -44,6 +49,10 @@ export abstract class TreeViewDU<T extends CompositeType<unknown, unknown, unkno
    * should apply to this instance both before and after calling `commit()`.
    */
   protected abstract clearCache(): void;
+
+  isCacheDirty(): boolean {
+    return false;
+  }
 
   /*
    * By default use type to serialize ViewDU.
@@ -111,8 +120,17 @@ export abstract class TreeViewDU<T extends CompositeType<unknown, unknown, unkno
   clone(dontTransferCache?: boolean): this {
     if (dontTransferCache) return this.type.getViewDU(this.node) as this;
 
-    const cache = this.cache;
+    const cache = this.isCacheDirty() ? undefined : this.cache;
     this.clearCache();
     return this.type.getViewDU(this.node, cache) as this;
   }
+}
+
+export function hasDirtyViews(viewsChanged: ReadonlyMap<number, unknown>, nodes: Node[]): boolean {
+  for (const [index, view] of viewsChanged) {
+    if (view instanceof TreeViewDU && (view.node !== nodes[index] || view.isCacheDirty())) {
+      return true;
+    }
+  }
+  return false;
 }
