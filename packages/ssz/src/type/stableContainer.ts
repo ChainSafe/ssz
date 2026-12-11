@@ -603,7 +603,7 @@ export class StableContainerType<Fields extends Record<string, Type<unknown>>> e
       data.dataView,
       start,
       end,
-      activeFieldsByteLen,
+      start + activeFieldsByteLen,
       fixedEnd,
       variableOffsetsPosition
     );
