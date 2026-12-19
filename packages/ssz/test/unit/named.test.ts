@@ -47,7 +47,12 @@ describe("Customize object name for all types", () => {
   });
 
   it("ContainerNodeStructType", () => {
-    assertClassName(ContainerNodeStructType.named(fields, {typeName}));
+    const namedStruct = ContainerNodeStructType.named(fields, {typeName});
+    assertClassName(namedStruct);
+    expect(namedStruct).toBeInstanceOf(ContainerNodeStructType);
+    expect(() => ContainerNodeStructType.named({list: new ListBasicType(basicType, 1)}, {typeName})).toThrow(
+      "view is mutable"
+    );
   });
 
   it("ListBasicType", () => {

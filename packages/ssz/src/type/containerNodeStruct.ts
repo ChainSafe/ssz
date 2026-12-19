@@ -60,8 +60,8 @@ export class ContainerNodeStructType<Fields extends Record<string, Type<unknown>
   static named<Fields extends Record<string, Type<unknown>>>(
     fields: Fields,
     opts: Require<ContainerOptions<Fields>, "typeName">
-  ): ContainerType<Fields> {
-    return new (namedClass(ContainerType, opts.typeName))(fields, opts);
+  ): ContainerNodeStructType<Fields> {
+    return new (namedClass(ContainerNodeStructType, opts.typeName))(fields, opts);
   }
 
   tree_serializedSize(node: Node): number {
