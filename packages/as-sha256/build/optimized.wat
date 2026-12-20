@@ -43,7 +43,7 @@
  (global $assembly/common/output (mut i32) (i32.const 0))
  (global $assembly/common/outputPtr (mut i32) (i32.const 0))
  (global $assembly/common/mLength (mut i32) (i32.const 0))
- (global $assembly/common/bytesHashed (mut i32) (i32.const 0))
+ (global $assembly/common/bytesHashed (mut i64) (i64.const 0))
  (global $assembly/index/HAS_SIMD i32 (i32.const 0))
  (memory $0 1)
  (data $0 (i32.const 1036) "\1c\01")
@@ -882,7 +882,7 @@
   global.set $assembly/common/H7
   i32.const 0
   global.set $assembly/common/mLength
-  i32.const 0
+  i64.const 0
   global.set $assembly/common/bytesHashed
  )
  (func $assembly/common/hashBlocks (param $0 i32) (param $1 i32) (param $2 i32)
@@ -1432,10 +1432,16 @@
  )
  (func $assembly/common/update (param $0 i32) (param $1 i32)
   (local $2 i32)
-  (local $3 i32)
+  local.get $1
+  i32.const 0
+  i32.le_s
+  if
+   return
+  end
   global.get $assembly/common/bytesHashed
   local.get $1
-  i32.add
+  i64.extend_i32_u
+  i64.add
   global.set $assembly/common/bytesHashed
   global.get $assembly/common/mLength
   if
@@ -1445,33 +1451,22 @@
    local.tee $2
    local.get $1
    i32.le_s
-   if
+   if (result i32)
     global.get $assembly/common/mPtr
     global.get $assembly/common/mLength
     i32.add
     local.get $0
     local.get $2
     memory.copy
-    global.get $assembly/common/mLength
-    local.get $2
-    i32.add
-    global.set $assembly/common/mLength
-    i32.const 64
-    global.get $assembly/common/mLength
-    i32.sub
-    local.set $2
-    local.get $1
-    i32.const 64
-    global.get $assembly/common/mLength
-    i32.sub
-    i32.sub
-    local.set $1
     global.get $assembly/common/wPtr
     global.get $assembly/common/mPtr
     i32.const 1
     call $assembly/common/hashBlocks
     i32.const 0
     global.set $assembly/common/mLength
+    local.get $1
+    local.get $2
+    i32.sub
    else
     global.get $assembly/common/mPtr
     global.get $assembly/common/mLength
@@ -1485,13 +1480,12 @@
     global.set $assembly/common/mLength
     return
    end
+   local.set $1
   end
-  loop $for-loop|0
-   local.get $3
+  loop $while-continue|0
    local.get $1
    i32.const 64
-   i32.div_s
-   i32.lt_s
+   i32.ge_s
    if
     global.get $assembly/common/wPtr
     local.get $0
@@ -1499,33 +1493,28 @@
     i32.add
     i32.const 1
     call $assembly/common/hashBlocks
-    local.get $3
-    i32.const 1
-    i32.add
-    local.set $3
     local.get $2
     i32.const -64
     i32.sub
     local.set $2
-    br $for-loop|0
+    local.get $1
+    i32.const -64
+    i32.add
+    local.set $1
+    br $while-continue|0
    end
   end
   local.get $1
-  i32.const 63
-  i32.and
-  local.tee $1
+  i32.const 0
+  i32.gt_s
   if
    global.get $assembly/common/mPtr
-   global.get $assembly/common/mLength
-   i32.add
    local.get $0
    local.get $2
    i32.add
    local.get $1
    memory.copy
-   global.get $assembly/common/mLength
    local.get $1
-   i32.add
    global.set $assembly/common/mLength
   end
  )
@@ -1602,12 +1591,14 @@
   end
   global.get $assembly/common/mPtr
   global.get $assembly/common/bytesHashed
-  i32.const 536870912
-  i32.div_s
+  i64.const 29
+  i64.shr_u
+  i32.wrap_i64
   call $~lib/polyfills/bswap<u32>
   i32.store offset=56
   global.get $assembly/common/mPtr
   global.get $assembly/common/bytesHashed
+  i32.wrap_i64
   i32.const 3
   i32.shl
   call $~lib/polyfills/bswap<u32>

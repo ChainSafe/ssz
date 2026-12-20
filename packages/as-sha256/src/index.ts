@@ -10,6 +10,7 @@ let ctx: WasmContext;
 export let simdEnabled: boolean;
 let wasmInputValue: number;
 let wasmOutputValue: number;
+let inputLength: number;
 let inputUint8Array: Uint8Array;
 let outputUint8Array: Uint8Array;
 /** output uint8array, length 32, used to easily copy output data */
@@ -21,10 +22,11 @@ export function reinitializeInstance(useSimd?: boolean): void {
   simdEnabled = Boolean(ctx.HAS_SIMD.valueOf());
   wasmInputValue = ctx.input.value;
   wasmOutputValue = ctx.output.value;
-  inputUint8Array = new Uint8Array(ctx.memory.buffer, wasmInputValue, ctx.INPUT_LENGTH);
+  inputLength = Number(ctx.INPUT_LENGTH);
+  inputUint8Array = new Uint8Array(ctx.memory.buffer, wasmInputValue, inputLength);
   outputUint8Array = new Uint8Array(ctx.memory.buffer, wasmOutputValue, ctx.PARALLEL_FACTOR * 32);
   outputUint8Array32 = new Uint8Array(ctx.memory.buffer, wasmOutputValue, 32);
-  inputUint32Array = new Uint32Array(ctx.memory.buffer, wasmInputValue, ctx.INPUT_LENGTH);
+  inputUint32Array = new Uint32Array(ctx.memory.buffer, wasmInputValue, inputLength);
 }
 
 reinitializeInstance();
@@ -34,7 +36,7 @@ export function digest(data: Uint8Array): Uint8Array {
     return digest64(data);
   }
 
-  if (data.length <= ctx.INPUT_LENGTH) {
+  if (data.length <= inputLength) {
     inputUint8Array.set(data);
     ctx.digest(data.length);
     return allocDigest();
@@ -330,7 +332,6 @@ export function hashInto(input: Uint8Array, output: Uint8Array): void {
 }
 
 function update(data: Uint8Array): void {
-  const inputLength = ctx.INPUT_LENGTH;
   if (data.length > inputLength) {
     for (let i = 0; i < data.length; i += inputLength) {
       const sliced = data.subarray(i, i + inputLength);
