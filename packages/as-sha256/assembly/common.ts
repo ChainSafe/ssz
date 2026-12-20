@@ -41,7 +41,7 @@ const outputPtr = changetype<usize>(output);
 var mLength = 0;
 
 // number of total bytes hashed
-var bytesHashed = 0;
+var bytesHashed: u64 = 0;
 
 @inline
 function load32(ptr: usize, offset: usize): u32 {
@@ -221,35 +221,38 @@ export function init(): void {
 }
 
 export function update(dataPtr: usize, dataLength: i32): void {
-  let dataPos = 0;
-  bytesHashed += dataLength;
+  if (dataLength <= 0) {
+    return;
+  }
+  let dataPos: usize = 0;
+  bytesHashed += <u64>(<u32>dataLength);
   // If message blocks buffer has data, fill to 64
   if (mLength) {
-    if (64 - mLength <= dataLength) {
+    const needed = 64 - mLength;
+    if (needed <= dataLength) {
       // we can fully fill the buffer with data left over
-      memory.copy(mPtr + mLength, dataPtr, 64 - mLength);
-      mLength += 64 - mLength;
-      dataPos += 64 - mLength;
-      dataLength -= 64 - mLength;
+      memory.copy(mPtr + mLength, dataPtr, needed);
+      dataPos = needed;
+      dataLength -= needed;
       hashBlocks(wPtr, mPtr, 1);
       mLength = 0;
     } else {
       // we can't fully fill the buffer but we exhaust the whole data buffer
       memory.copy(mPtr + mLength, dataPtr, dataLength);
       mLength += dataLength;
-      dataPos += dataLength;
-      dataLength -= dataLength;
       return;
     }
   }
   // If input has remaining 64-byte chunks, hash those
-  for (let i = 0; i < dataLength / 64; i++, dataPos += 64) {
+  while (dataLength >= 64) {
     hashBlocks(wPtr, dataPtr + dataPos, 1);
+    dataPos += 64;
+    dataLength -= 64;
   }
   // If any additional bytes remain, copy into message blocks buffer
-  if (dataLength & 63) {
-    memory.copy(mPtr + mLength, dataPtr + dataPos, dataLength & 63);
-    mLength += dataLength & 63;
+  if (dataLength > 0) {
+    memory.copy(mPtr, dataPtr + dataPos, dataLength);
+    mLength = dataLength;
   }
 }
 
@@ -267,9 +270,9 @@ export function final(outPtr: usize): void {
   }
   fill(mPtr + mLength, 0, 64 - mLength - 8);
 
-  // use the last 8 bytes of the block to store the length of the input
-  store<u32>(mPtr + 64 - 8, bswap(bytesHashed / 0x20000000)); // length -- high bits
-  store<u32>(mPtr + 64 - 4, bswap(bytesHashed << 3)); // length -- low bits
+  // use the last 8 bytes of the block to store the length of the input in bits
+  store<u32>(mPtr + 64 - 8, bswap<u32>(<u32>(bytesHashed >>> 29))); // length -- high bits
+  store<u32>(mPtr + 64 - 4, bswap<u32>(<u32>bytesHashed << 3)); // length -- low bits
 
   // hash round for padding
   hashBlocks(wPtr, mPtr, 1);

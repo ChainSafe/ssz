@@ -151,8 +151,13 @@ describe("as-sha256 non-SIMD enabled methods", () => {
   });
 
   it("digest and node crypto match", () => {
-    for (let i = 0; i < 200; i++) {
-      const input = Buffer.alloc(i);
+    const backing = new Uint8Array(1300);
+    for (let i = 0; i < backing.length; i++) {
+      backing[i] = (i * 37 + 13) & 0xff;
+    }
+
+    for (let i = 0; i <= 1200; i++) {
+      const input = backing.subarray(17, 17 + i);
       const output = Buffer.from(digest(input)).toString("hex");
       const expectedOutput = createHash("sha256").update(input).digest().toString("hex");
       expect(output).to.equal(expectedOutput, `Mismatch for input length ${i}`);
