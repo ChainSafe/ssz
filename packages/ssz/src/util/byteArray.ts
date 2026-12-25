@@ -17,6 +17,12 @@ export function slice(data: Uint8Array, start?: number, end?: number, reuseBytes
 }
 
 export function toHexString(bytes: Uint8Array | ByteVector): string {
+  // The loop is faster for short values
+  if (typeof Buffer !== "undefined" && bytes.length >= 16 && bytes instanceof Uint8Array) {
+    // Copy the bytes, the first access to `bytes.buffer` is slow for small arrays
+    return `0x${Buffer.from(bytes).toString("hex")}`;
+  }
+
   let hex = "0x";
   for (const byte of bytes) {
     if (!hexByByte[byte]) {
