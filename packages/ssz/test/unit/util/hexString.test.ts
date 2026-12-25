@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vitest";
+import {describe, expect, it, vi} from "vitest";
 import {ByteVectorType, fromHexString, toHexString} from "../../../src/index.ts";
 
 describe("util / byteArray / toHexString + fromHexString", () => {
@@ -49,4 +49,32 @@ describe("util / byteArray / toHexString + fromHexString", () => {
   it("fromHexString decodes mixed-case hex string", () => {
     expect(toHexString(fromHexString("0xAbCdEf"))).to.equal("0xabcdef");
   });
+});
+
+describe("util / byteArray / toHexString with and without Buffer", () => {
+  const allBytes = Uint8Array.from({length: 256}, (_, i) => i);
+  const allBytesHex = `0x${Array.from(allBytes, (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+
+  const testCases: {id: string; bytes: Uint8Array | number[]; hex: string}[] = [
+    {id: "empty", bytes: new Uint8Array(0), hex: "0x"},
+    {id: "all byte values", bytes: allBytes, hex: allBytesHex},
+    {id: "subarray of a larger buffer", bytes: allBytes.subarray(3, 35), hex: `0x${allBytesHex.slice(8, 72)}`},
+    {id: "empty subarray at the end of a buffer", bytes: allBytes.subarray(256), hex: "0x"},
+    {id: "number array", bytes: Array.from(allBytes), hex: allBytesHex},
+  ];
+
+  for (const {id, bytes, hex} of testCases) {
+    it(`${id} - Buffer`, () => {
+      expect(toHexString(bytes)).to.equal(hex);
+    });
+
+    it(`${id} - no Buffer`, () => {
+      vi.stubGlobal("Buffer", undefined);
+      try {
+        expect(toHexString(bytes)).to.equal(hex);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  }
 });
